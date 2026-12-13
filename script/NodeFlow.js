@@ -33,11 +33,17 @@ export default async function (ctx) {
     };
   }
 
-  function textOut(status, body) {
+  function textOut(status, body, extraHeaders) {
+    const headers = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" };
+    if (extraHeaders && typeof extraHeaders === "object") {
+      Object.keys(extraHeaders).forEach((k) => {
+        if (extraHeaders[k] !== undefined && extraHeaders[k] !== "") headers[k] = extraHeaders[k];
+      });
+    }
     return {
       response: {
         status,
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" },
+        headers,
         body: String(body)
       }
     };
@@ -88,6 +94,60 @@ export default async function (ctx) {
     } catch (e) {
       return str;
     }
+  }
+
+  function toBytes(numStr, unitStr) {
+    const n = parseFloat(numStr);
+    if (!isFinite(n)) return 0;
+    const u = String(unitStr || "GB").toUpperCase();
+    const mul = u.startsWith("T") ? 1024 ** 4 : u.startsWith("G") ? 1024 ** 3 : u.startsWith("M") ? 1024 ** 2 : u.startsWith("K") ? 1024 : 1;
+    return Math.round(n * mul);
+  }
+
+  function fmtGB(bytes) {
+    return (Math.max(0, bytes) / (1024 ** 3)).toFixed(2) + "GB";
+  }
+
+  function parseTrafficLine(rawText) {
+    const decoded = decB64(String(rawText || ""));
+    const src = (decoded && (decoded.includes("://") || decoded.includes("\n") || decoded.includes("STATUS="))) ? decoded : String(rawText || "");
+    const lines = src.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      const pos = line.indexOf("STATUS=");
+      if (pos === -1) continue;
+      const info = line.slice(pos + 7);
+      const upM = info.match(/↑\s*[:：]?\s*([0-9.]+)\s*([KMGTP]?i?B)/i);
+      const dnM = info.match(/↓\s*[:：]?\s*([0-9.]+)\s*([KMGTP]?i?B)/i);
+      const ttM = info.match(/TOT\s*[:：]?\s*([0-9.]+)\s*([KMGTP]?i?B)/i);
+      const exM = info.match(/Expires?\s*[:：]?\s*([^\r\n|]+)/i);
+
+      const upB = upM ? toBytes(upM[1], upM[2]) : 0;
+      const dnB = dnM ? toBytes(dnM[1], dnM[2]) : 0;
+      const ttB = ttM ? toBytes(ttM[1], ttM[2]) : 0;
+      const remB = Math.max(0, ttB - upB - dnB);
+
+      const expRaw = exM ? exM[1].trim() : "";
+      const isLong = !expRaw || /长期|永久|无限|never/i.test(expRaw);
+      const expText = isLong ? "长期" : expRaw;
+      let expTs = 0;
+      if (!isLong) {
+        const parsedTs = Date.parse(expRaw.replace(/\//g, "-"));
+        if (isFinite(parsedTs)) expTs = Math.floor(parsedTs / 1000);
+      }
+
+      return {
+        totalText: ttM ? (ttM[1] + ttM[2].toUpperCase()) : fmtGB(ttB),
+        remainText: fmtGB(remB),
+        expireText: expText,
+        header: `upload=${upB}; download=${dnB}; total=${ttB}; expire=${expTs}`
+      };
+    }
+    return null;
+  }
+
+  function isStatusItem(line) {
+    return /^STATUS=/i.test(String(line || "").trim());
   }
 
   function parseSortKeys(sortStr) {
@@ -154,7 +214,7 @@ export default async function (ctx) {
   function extractNodes(rawText) {
     const decoded = decB64(rawText);
     const src = (decoded && (decoded.includes("://") || decoded.includes("\n"))) ? decoded : rawText;
-    return src.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((line, i) => ({
+    return src.split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !isStatusItem(s)).map((line, i) => ({
       name: getNodeName(line, i),
       raw: line
     }));
@@ -183,7 +243,8 @@ export default async function (ctx) {
         const rawBody = await res.text();
         return jsonOut(200, {
           ok: true,
-          nodes: extractNodes(rawBody)
+          nodes: extractNodes(rawBody),
+          traffic: parseTrafficLine(rawBody)
         });
       } catch (err) {
         return jsonOut(502, { ok: false, message: err && err.message ? err.message : String(err) });
@@ -276,7 +337,7 @@ export default async function (ctx) {
     const entries = [];
     content.split(/\r?\n/).forEach((rawLine, idx) => {
       const line = rawLine.trim();
-      if (!line) return;
+      if (!line || isStatusItem(line)) return;
 
       if (/^vmess:\/\//i.test(line)) {
         const b64Part = line.slice(8);
@@ -321,8 +382,13 @@ export default async function (ctx) {
     const res = await ctx.http.get(group.sourceUrl, { headers: { "User-Agent": SUB_UA } });
     if (!res || res.status >= 400) return textOut(502, "Upstream status: " + (res ? res.status : "unknown"));
     const rawBody = await res.text();
+    const traffic = parseTrafficLine(rawBody);
     const finalBody = applyRules(rawBody, group);
-    return textOut(200, finalBody);
+    const extraHeaders = {};
+    if (traffic && traffic.header) {
+      extraHeaders["Subscription-Userinfo"] = traffic.header;
+    }
+    return textOut(200, finalBody, extraHeaders);
   } catch (err) {
     return textOut(502, "Fetch upstream error: " + (err && err.message ? err.message : String(err)));
   }
