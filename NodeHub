@@ -1,7 +1,7 @@
 name: 订阅管理
 description: 本地管理机场订阅支持改名筛选保留排除重新排序删除名称等操作
 icon: https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d5/26/32/d52632c1-f33e-504b-8701-d0c34d5cc3b4/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.png
-homepage: https://nodehub.dev/sub
+open_url: https://nodehub.dev/sub
 
 map_locals:
 - match: ^https:\/\/nodehub\.dev\/sub
