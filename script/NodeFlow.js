@@ -70,6 +70,10 @@ export default async function (ctx) {
     return `${hostTag ? hostTag + "-" : ""}${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
   }
 
+  function escapeRegExp(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
   function decB64(str) {
     const clean = str.replace(/\s+/g, "");
     if (!clean || clean.length < 8 || !/^[A-Za-z0-9+/=_-]+$/.test(clean)) return null;
@@ -178,16 +182,18 @@ export default async function (ctx) {
       .map((x) => x.entry);
   }
 
+  function normalizeStrips(g) {
+    if (!Array.isArray(g && g.strips)) return [];
+    return g.strips.map((s) => String(s || "").trim()).filter(Boolean);
+  }
+
   function normalizeRenames(g) {
-    if (Array.isArray(g && g.renames)) {
-      return g.renames.map((r) => ({
-        from: String((r && r.from) || "").trim(),
-        to: (r && r.to !== undefined) ? String(r.to) : ""
-      }));
-    }
-    const f = String((g && g.renameFrom) || "").trim();
-    const t = (g && g.renameTo !== undefined) ? String(g.renameTo) : "";
-    return [{ from: f, to: t }];
+    if (!Array.isArray(g && g.renames)) return [{ from: "", to: "" }];
+    const list = g.renames.map((r) => ({
+      from: String((r && r.from) || "").trim(),
+      to: (r && r.to !== undefined) ? String(r.to) : ""
+    }));
+    return list.length ? list : [{ from: "", to: "" }];
   }
 
   function getNodeName(line, idx) {
@@ -262,17 +268,15 @@ export default async function (ctx) {
         delete cfg.groups[oldId];
       }
 
+      const strips = normalizeStrips(g);
       const renames = normalizeRenames(g);
-      const firstRen = renames[0] || { from: "", to: "" };
       cfg.groups[id] = {
         id,
         remark: String(g.remark || "未命名分组").trim(),
         sourceUrl,
         include: String(g.include || "").trim(),
         exclude: String(g.exclude || "").trim(),
-        strip: String(g.strip || "").trim(),
-        renameFrom: firstRen.from,
-        renameTo: firstRen.to,
+        strips,
         renames,
         sort: String(g.sort || "").trim(),
         updatedAt: String(g.updatedAt || new Date().toISOString())
@@ -306,11 +310,25 @@ export default async function (ctx) {
     return new RegExp(raw, flags || "");
   }
 
+  function makeStripMatcher(pat) {
+    const raw = String(pat || "").trim();
+    if (!raw) return null;
+    try {
+      return new RegExp(raw, "g");
+    } catch (e) {
+      return new RegExp(escapeRegExp(raw), "g");
+    }
+  }
+
   function transformName(origName, rules) {
     if (rules.inc && !rules.inc.test(origName)) return null;
     if (rules.exc && rules.exc.test(origName)) return null;
     let next = origName;
-    if (rules.strip) next = next.replace(rules.strip, "");
+    if (Array.isArray(rules.strips)) {
+      rules.strips.forEach((re) => {
+        if (re) next = next.replace(re, "");
+      });
+    }
     if (Array.isArray(rules.renames)) {
       rules.renames.forEach((r) => {
         if (r.re && r.to !== "") next = next.replace(r.re, r.to);
@@ -321,11 +339,12 @@ export default async function (ctx) {
   }
 
   function applyRules(rawText, g) {
+    const rawStrips = normalizeStrips(g);
     const rawRenames = normalizeRenames(g);
     const rules = {
       inc: makeRe(g.include, ""),
       exc: makeRe(g.exclude, ""),
-      strip: makeRe(g.strip, "g"),
+      strips: rawStrips.map(makeStripMatcher).filter(Boolean),
       renames: rawRenames.map((r) => ({ re: makeRe(r.from, "g"), to: r.to }))
     };
     const sortKeys = parseSortKeys(g.sort);
