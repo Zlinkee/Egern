@@ -5,7 +5,7 @@ homepage: https://nodehub.dev/home
 
 map_locals:
 - match: ^https:\/\/nodehub\.dev\/home
-  to: https://github.com/zlinkee/Egern/raw/refs/heads/main/script/Nodehtml.js
+  to: https://github.com/zlinkee/Egern/raw/refs/heads/main/script/Html.js
   status_code: 200
   headers:
     Content-Type: text/html; charset=utf-8
