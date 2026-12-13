@@ -26,11 +26,14 @@ export default async function (ctx) {
   const unusedColor = '#10B981';
 
   const expireText = expireSec ? `到期 ${formatDateShort(expireSec * 1000)}` : '长期有效';
+  const isPad = isPadDevice(ctx);
+  const leftFontSize = isPad ? 12.5 : 13;
+  const ringSize = isPad ? 110 : 112;
 
   return {
     type: 'widget',
     refreshAfter: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-    padding: [12, 16, 12, 16],
+    padding: isPad ? [14, 18, 14, 18] : [12, 16, 12, 16],
     backgroundColor: {
       light: '#FFFFFF',
       dark: '#2C2C2E'
@@ -41,26 +44,26 @@ export default async function (ctx) {
         direction: 'row',
         alignItems: 'center',
         flex: 1,
-        gap: 8,
+        gap: isPad ? 12 : 10,
         children: [
           {
             type: 'stack',
             direction: 'column',
             alignItems: 'start',
             flex: 1,
-            gap: 8,
+            gap: isPad ? 12 : 11,
             children: [
-              buildLeftLine(baseName, { light: '#111827', dark: '#FFFFFF' }, 12),
+              buildLeftLine(baseName, { light: '#111827', dark: '#FFFFFF' }, leftFontSize),
               {
                 type: 'stack',
                 direction: 'column',
                 alignItems: 'start',
-                gap: 6,
+                gap: isPad ? 10 : 9,
                 children: [
-                  buildLeftLine(`全部流量：${formatBytes(total)}`, { light: '#111827', dark: '#FFFFFF' }, 12),
-                  buildLeftLine(`剩余流量：${formatBytes(remaining)}`, unusedColor, 12),
-                  buildLeftLine(`已用流量：${formatBytes(used)}`, usedColor, 12),
-                  buildLeftLine(expireText, { light: '#111827', dark: '#FFFFFF' }, 12)
+                  buildLeftLine(`全部流量：${formatBytes(total)}`, { light: '#111827', dark: '#FFFFFF' }, leftFontSize),
+                  buildLeftLine(`剩余流量：${formatBytes(remaining)}`, unusedColor, leftFontSize),
+                  buildLeftLine(`已用流量：${formatBytes(used)}`, usedColor, leftFontSize),
+                  buildLeftLine(expireText, { light: '#111827', dark: '#FFFFFF' }, leftFontSize)
                 ]
               }
             ]
@@ -73,8 +76,8 @@ export default async function (ctx) {
               {
                 type: 'image',
                 src: buildDonutChartSvg(usedRatio, usedColor, unusedColor, remainPercent),
-                width: 106,
-                height: 106,
+                width: ringSize,
+                height: ringSize,
                 resizeMode: 'contain'
               }
             ]
@@ -83,6 +86,13 @@ export default async function (ctx) {
       }
     ]
   };
+}
+
+function isPadDevice(ctx) {
+  const model = String(ctx?.device?.model || ctx?.env?.DEVICE_MODEL || '').toLowerCase();
+  if (model.includes('ipad')) return true;
+  const w = Number(ctx?.widgetSize?.width || ctx?.size?.width || 0);
+  return w >= 360;
 }
 
 function isMediumWidget(ctx) {
@@ -113,21 +123,17 @@ function renderUnsupportedSizeWidget() {
         alignItems: 'center',
         flex: 1,
         children: [
-          {
-            type: 'spacer'
-          },
+          { type: 'spacer' },
           {
             type: 'text',
-            text: '不支持小号、大号组件，请使用中号组件',
+            text: '不支持小号、大号组件、请使用中号组件',
             textAlign: 'center',
             font: { size: 12, weight: 'medium', family: 'Menlo' },
             textColor: '#FF9500',
             maxLines: 1,
             minScale: 0.65
           },
-          {
-            type: 'spacer'
-          }
+          { type: 'spacer' }
         ]
       }
     ]
@@ -154,9 +160,7 @@ function renderErrorWidget(rawError) {
         alignItems: 'center',
         flex: 1,
         children: [
-          {
-            type: 'spacer'
-          },
+          { type: 'spacer' },
           {
             type: 'text',
             text: singleLineMessage,
@@ -166,9 +170,7 @@ function renderErrorWidget(rawError) {
             maxLines: 1,
             minScale: 0.65
           },
-          {
-            type: 'spacer'
-          }
+          { type: 'spacer' }
         ]
       }
     ]
@@ -255,7 +257,7 @@ function getHeaderCaseInsensitive(headers, targetKey) {
   return '';
 }
 
-function buildLeftLine(content, color, fontSize = 12) {
+function buildLeftLine(content, color, fontSize = 13) {
   return {
     type: 'stack',
     direction: 'row',
@@ -268,11 +270,9 @@ function buildLeftLine(content, color, fontSize = 12) {
         font: { size: fontSize, weight: 'medium', family: 'Menlo' },
         textColor: color,
         maxLines: 1,
-        minScale: 0.75
+        minScale: 0.85
       },
-      {
-        type: 'spacer'
-      }
+      { type: 'spacer' }
     ]
   };
 }
