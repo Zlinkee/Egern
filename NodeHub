@@ -4,7 +4,7 @@ icon: https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d5/26/32/d52632c1-f3
 homepage: https://nodehub.dev/home
 
 map_locals:
-- match: ^https:\/\/nodehub\.dev\/home
+- match: ^https:\/\/nodehub\.dev\/sub
   to: https://github.com/zlinkee/Egern/raw/refs/heads/main/script/Html.js
   status_code: 200
   headers:
