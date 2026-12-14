@@ -21,4 +21,4 @@ scriptings:
 mitm:
   hostnames:
     includes:
-    - nodehub.dev
+    - node.hub
