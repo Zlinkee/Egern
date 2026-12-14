@@ -12,10 +12,10 @@ map_locals:
 
 scriptings:
 - http_request:
-    name: 后端处理
+    name: 订阅后端
     match: ^https:\/\/nodehub\.dev\/
     script_url: https://github.com/zlinkee/Egern/raw/refs/heads/main/script/nodehub.js
-    timeout: 10
+    timeout: 30
     body_required: true
 
 mitm:
