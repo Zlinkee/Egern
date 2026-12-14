@@ -1,0 +1,48 @@
+name: 酷狗音乐
+description: 移除首页轮播图及其他内容和我的页面退回旧版样式 屏蔽贴片广告
+icon: https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/1a/47/14/1a4714e9-54b3-bb4d-1f48-1a9e02984792/AppIconGlass-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.png
+
+body_rewrites:
+- response_jq:
+    match: ^https:\/\/gateway\.kugou\.com\/youth\/v1\/channel\/tab_list
+    filter: .data.list|=del(.[2])
+- response_jq:
+    match: ^https:\/\/gateway\.kugou\.com\/youth\/v1\/ab\/tmeab\?(?:[^#?&]+&)*ab_source=TMEAB0tgviptype0type
+    filter: .data.TMEAB0tgviptype0type.mapParams.mft_pop_max="0"|.data.TMEAB0tgviptype0type.mapParams.Insert_ads_point="0"|.data.TMEAB0tgviptype0type.mapParams.hide_tvbar="1"|.data.TMEAB0tgviptype0type.mapParams.singlesong_pop_ups_max="0"|.data.TMEAB0tgviptype0type.mapParams.Insert_ads_drag="0"|.data.TMEAB0tgviptype0type.mapParams.Insert_ads_mode="0"|.data.TMEAB0tgviptype0type.mapParams.mft_pop_time="0"|.data.TMEAB0tgviptype0type.mapParams.songs_pop_ups_max="0"|.data.TMEAB0tgviptype0type.mapParams.vip_free_mode="0"|.data.TMEAB0tgviptype0type.mapParams.Insert_ads_timing="0"
+- response_jq:
+    match: ^https:\/\/gateway\.kugou\.com\/youth\/v1\/account\/get_vip_tips
+    filter: .data.account_tips.title="注入修改"
+- response_jq:
+    match: ^https:\/\/gateway\.kugou\.com\/youth\/v1\/ab\/tmeab\?(?:[^#?&]+&)*ab_source=changtingdaily
+    filter: .data.cube.mapParams.row_num="4"|.data.cube.mapParams.home_mode="1"|.data.mypage0info0module.mapParams.newstyle="0"|.data.TMEAB0FreemiumExposureFix0typeV2.mapParams.hot_start="0"|.data.TMEAB0FreemiumExposureFix0typeV2.mapParams.popup_display="0"
+- response_jq:
+    match: ^https:\/\/gateway\.kugou\.com\/youth\/v1\/ab\/tmeab\?(?:[^#?&]+&)*ab_source=TMEAB0ad0type
+    filter: walk(if type=="object" then with_entries(if .key=="enter" or .key=="front_5s" or .key=="is_show_up" or .key=="fullplay_request" or .key=="notice" or .key=="syban_show" or .key=="up_style" or .key=="youth_up_style" or .key=="player_top_ad_con" or .key=="radio_down_ad_con" or .key=="radio_down_ad" or .key=="hello_ad" or .key=="progress_bar_ad_con" or .key=="progress_bar_ad_autoshut" or .key=="player_top_ad" or .key=="progress_bar_ad" or .key=="is_show" or .key=="before_time" or .key=="after_time" or .key=="long_after_time" or .key=="before_overdue" or .key=="after_overdue" or .key=="rewardReqNewBeforeShow" or .key=="rewardAdLocalCache" or .key=="allowRepeatRequest" then .value="0" elif .key=="before_overdue_control" or .key=="after_overdue_control" or .key=="overdue_control" then .value="0_0_0_0_0" elif .key=="disallowPreloadNext" then .value="1" elif .key=="rewardLocalCacheSize" or .key=="cacheCount" then .value="0" elif .key=="mypage" or .key=="TaskDone" then .value="0_0_0_0_0" elif .key=="TFC" then .value="0_0" elif .key=="ad" or .key=="style" then .value="0" else . end) else . end)
+
+map_locals:
+- match: ^https:\/\/adservice\.kugou\.com\/v2\/lite_v_youth_task_center
+  status_code: 200
+  headers:
+    Content-Type: application/json
+  body: '{}'
+- match: ^https:\/\/gateway\.kugou\.com\/youth\/v2\/activity\/task_list
+  status_code: 200
+  headers:
+    Content-Type: application/json
+  body: '{}'
+- match: ^https:\/\/gateway\.kugou\.com\/goddess\/v1\/content\/biz_list
+  status_code: 200
+  headers:
+    Content-Type: application/json
+  body: '{}'
+- match: ^https:\/\/gateway\.kugou\.com\/ads\.gateway\/v2\/
+  status_code: 200
+  headers:
+    Content-Type: application/json
+  body: '{}'
+
+mitm:
+  hostnames:
+    includes:
+    - gateway.kugou.com
+    - adservice.kugou.com
