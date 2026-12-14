@@ -130,7 +130,7 @@ document.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey)e.preventDefault()
 let lastT=0;
 document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastT<=300)e.preventDefault();lastT=n},{passive:false});
 
-const API="https://nodehub.dev/api_config",BASE="https://nodehub.dev/";
+const API="https://nodehub.dev/api/config",BASE="https://nodehub.dev/sub/";
 let editId="",openEdit=false,groups={},nCache={},sCache={},tCache={},draftTr=null,draftUrl="",raw=[];
 const hdr=$("pageHeader"),ttl=$("pageTitle"),panel=$("editorPanel"),listSec=$("subscribeListSection"),cards=$("subCardsContainer"),remIn=$("subRemark"),urlIn=$("subUrl"),incIn=$("reInclude"),excIn=$("reExclude"),srtIn=$("reSort"),stripBox=$("stripRulesContainer"),renBox=$("renameRulesContainer"),rawB=$("rawCountBadge"),outB=$("outCountBadge"),preB=$("previewCountBadge"),nList=$("nodeList"),modeT=$("formModeTitle");
 const IC_ADD='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',IC_CPY='<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',IC_OK='<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',IC_DEL='<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>',IC_EDT='<svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
