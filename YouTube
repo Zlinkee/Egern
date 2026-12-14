@@ -17,31 +17,31 @@ compat_arguments_schema:
     - 'false'
 
 map_locals:
-- match: (?i)^https:\/\/(www|s)\.youtube\.com\/api\/stats\/ads
+- match: ^https:\/\/(www|s)\.youtube\.com\/api\/stats\/ads
   status_code: 200
   headers:
-    Content-Type: application/json
-  body: '{}'
-- match: (?i)^https:\/\/(www|s)\.youtube\.com\/(pagead|ptracking)
+    Content-Type: application/x-protobuf
+  body: ''
+- match: ^https:\/\/(www|s)\.youtube\.com\/(pagead|ptracking)
   status_code: 200
   headers:
-    Content-Type: application/json
-  body: '{}'
-- match: (?i)^https:\/\/s\.youtube\.com\/api\/stats\/qoe\?(?:[^#?&]+&)*adcontext
+    Content-Type: application/x-protobuf
+  body: ''
+- match: ^https:\/\/s\.youtube\.com\/api\/stats\/qoe\?(?:[^#?&]+&)*adcontext
   status_code: 200
   headers:
-    Content-Type: application/json
-  body: '{}'
-- match: (?i)^https:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.*
+    Content-Type: application/x-protobuf
+  body: ''
+- match: ^https:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.*
   status_code: 200
   headers:
-    Content-Type: application/json
-  body: '{}'
+    Content-Type: application/x-protobuf
+  body: ''
 
 scriptings:
 - http_response:
     name: 广告处理
-    match: (?i)^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch)
+    match: ^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch)
     script_url: https://github.com/zlinkee/script/raw/refs/heads/main/Youtube.js
     env:
       _compat.$argument: '{"Upload":{{{上传}}},"Shorts":{{{短片}}}}'
