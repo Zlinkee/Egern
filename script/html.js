@@ -131,13 +131,12 @@ let lastT=0;
 document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastT<=300)e.preventDefault();lastT=n},{passive:false});
 
 const API="https://node.hub/api/config",BASE="https://node.hub/sub/";
-let editId="",openEdit=false,groups={},nCache={},sCache={},tCache={},draftTr=null,draftUrl="",raw=[];
+let editId="",openEdit=false,groups={},nCache={},sCache={},tCache={},draftTr=null,draftUrl="",raw=[],previewSeq=0;
 const hdr=$("pageHeader"),ttl=$("pageTitle"),panel=$("editorPanel"),listSec=$("subscribeListSection"),cards=$("subCardsContainer"),remIn=$("subRemark"),urlIn=$("subUrl"),incIn=$("reInclude"),excIn=$("reExclude"),srtIn=$("reSort"),stripBox=$("stripRulesContainer"),renBox=$("renameRulesContainer"),rawB=$("rawCountBadge"),outB=$("outCountBadge"),preB=$("previewCountBadge"),nList=$("nodeList"),modeT=$("formModeTitle");
 const IC_ADD='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',IC_CPY='<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',IC_OK='<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',IC_DEL='<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>',IC_EDT='<svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
 
 const api=(method,body)=>{const o={method,cache:"no-store",headers:{"Content-Type":"application/json; charset=utf-8"}};if(body!==undefined)o.body=JSON.stringify(body);return fetch(API,o).then(r=>r.text().then(t=>{let d=null;try{d=JSON.parse(t)}catch{}if(!r.ok)throw new Error(d&&d.message||"HTTP "+r.status);return d||{}}))};
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-const escRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 const fbCopy=(txt,cb)=>{try{const a=document.createElement("textarea");a.value=txt;a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();document.execCommand("copy");document.body.removeChild(a);cb(true)}catch{cb(false)}};
 const copy=(txt,cb)=>navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt).then(()=>cb(true)).catch(()=>fbCopy(txt,cb)):fbCopy(txt,cb);
 
@@ -160,11 +159,6 @@ const normUnit=txt=>{
   return gb>=1024?(gb/1024).toFixed(2)+"TB":gb.toFixed(2)+"GB";
 };
 const fmtTr=t=>{if(!t)return"";const tot=normUnit(t.totalText),rem=normUnit(t.remainText),c=tot&&rem?tot+" / "+rem:tot||rem||"",e=t.expireText||"长期";return c?c+" · "+e:e};
-const mkRe=(p,f)=>{const r=String(p||"").trim();return r?new RegExp(r,f||""):null};
-const mkStrip=p=>{const r=String(p||"").trim();if(!r)return null;try{return new RegExp(r,"g")}catch{return new RegExp(escRe(r),"g")}};
-const sortKeys=s=>String(s||"").split(/[>|/,\uFF0C\r\n]+/).map(x=>x.trim()).filter(Boolean);
-const rankOf=(n,k)=>{if(!k||!k.length)return 0;const t=String(n||"");for(let i=0;i<k.length;i++)if(t.includes(k[i]))return i;return k.length};
-const sortBy=(arr,k,fn)=>!Array.isArray(arr)||!k||!k.length?Array.isArray(arr)?arr.slice():[]:arr.map((item,idx)=>({item,idx,r:rankOf(fn(item),k)})).sort((a,b)=>a.r-b.r||a.idx-b.idx).map(x=>x.item);
 
 const normStrips=o=>{const a=Array.isArray(o&&o.strips)?o.strips.map(s=>String(s||"").trim()).filter(Boolean):[];return a.length?a:[""]};
 const domStrips=()=>Array.from(stripBox.querySelectorAll(".strip-val")).map(i=>i.value.trim()).filter(Boolean);
@@ -182,19 +176,44 @@ function drawRenames(items){
   renBox.querySelectorAll("input").forEach(el=>el.addEventListener("input",runNodes));
 }
 
-const buildRules=o=>({inc:mkRe(o.include,""),exc:mkRe(o.exclude,""),strips:normStrips(o).map(mkStrip).filter(Boolean),renames:normRenames(o).map(r=>({re:mkRe(r.from,"g"),to:r.to})),sortKeys:sortKeys(o.sort)});
-const getRules=()=>buildRules({include:incIn.value,exclude:excIn.value,strips:domStrips(),renames:domRenames(),sort:srtIn.value});
-const mapName=(orig,r)=>{if(r.inc&&!r.inc.test(orig)||r.exc&&r.exc.test(orig))return null;let n=orig;r.strips.forEach(re=>{n=n.replace(re,"")});r.renames.forEach(x=>{if(x.re&&x.to!=="")n=n.replace(x.re,x.to)});return n.replace(/\s+/g," ").trim()||null};
+const collectRulePayload=()=>({
+  include:incIn.value.trim(),
+  exclude:excIn.value.trim(),
+  strips:domStrips(),
+  renames:domRenames(),
+  sort:srtIn.value.trim()
+});
 
 function runNodes(){
-  let r;try{r=getRules()}catch{return}
-  const out=[];
-  raw.forEach(it=>{const next=mapName(it.name,r);if(next)out.push({orig:it.name,next,changed:next!==it.name})});
-  const sorted=sortBy(out,r.sortKeys,x=>x.next);
-  rawB.textContent=raw.length+" 节点";outB.textContent=sorted.length+" 生效";preB.textContent=sorted.length+" 节点";
-  if(!raw.length){nList.innerHTML='<div class="app-row"><span class="node-tag">暂无节点，请点击上方“拉取节点”获取。</span></div>';return}
-  if(!sorted.length){nList.innerHTML='<div class="app-row"><span class="node-tag">当前规则过滤后无生效节点。</span></div>';return}
-  nList.innerHTML=sorted.map(n=>'<div class="node-cell"><span class="node-main">'+esc(n.next)+'</span><span class="node-tag">'+(n.changed?"原："+esc(n.orig):"未改名")+"</span></div>").join("");
+  const seq=++previewSeq;
+  rawB.textContent=raw.length+" 节点";
+  if(!raw.length){
+    outB.textContent="0 生效";
+    preB.textContent="0 节点";
+    nList.innerHTML='<div class="app-row"><span class="node-tag">暂无节点，请点击上方“拉取节点”获取。</span></div>';
+    return Promise.resolve({ok:true,items:[]});
+  }
+  const rule=collectRulePayload();
+  return api("POST",{action:"preview",nodes:raw,rule}).then(res=>{
+    if(seq!==previewSeq)return res;
+    if(!res||!res.ok)throw new Error(res&&res.message||"规则处理失败");
+    const items=Array.isArray(res.items)?res.items:[];
+    outB.textContent=items.length+" 生效";
+    preB.textContent=items.length+" 节点";
+    if(!items.length){
+      nList.innerHTML='<div class="app-row"><span class="node-tag">当前规则过滤后无生效节点。</span></div>';
+      return res;
+    }
+    nList.innerHTML=items.map(n=>'<div class="node-cell"><span class="node-main">'+esc(n.next)+'</span><span class="node-tag">'+(n.changed?"原："+esc(n.orig):"未改名")+"</span></div>").join("");
+    return res;
+  }).catch(err=>{
+    if(seq!==previewSeq)return null;
+    const msg=err&&err.message?err.message:"规则处理失败";
+    outB.textContent="0 生效";
+    preB.textContent="0 节点";
+    nList.innerHTML='<div class="app-row"><span class="node-tag" style="color:var(--danger)">'+esc(msg)+"</span></div>";
+    return null;
+  });
 }
 
 const resetPanelStyle=()=>{panel.classList.remove("is-dragging","is-settling");panel.style.transform="";panel.style.opacity=""};
@@ -281,18 +300,18 @@ fetchBtn.addEventListener("click",()=>{
   fetchSub(u).then(res=>{
     raw=res.nodes;draftUrl=u;draftTr=res.traffic||null;
     if(editId){nCache[editId]=raw.slice();if(res.traffic)tCache[editId]=res.traffic}
-    runNodes();
+    return runNodes();
   }).catch(e=>{const m=e&&e.message||"网络错误";if(editId)sCache[editId]={ok:false,msg:m};rawB.textContent=preB.textContent="0 节点";outB.textContent="0 生效";nList.innerHTML='<div class="app-row"><span class="node-tag" style="color:var(--danger)">拉取失败：'+esc(m)+"</span></div>"}).finally(()=>{fetchBtn.disabled=false});
 });
 
 [incIn,excIn,srtIn].forEach(el=>el.addEventListener("input",runNodes));
 $("btnSaveRule").addEventListener("click",()=>{
   const u=(urlIn.value||"").trim(),rm=(remIn.value||"").trim()||"未命名分组";if(!u)return;
-  try{getRules()}catch{return}
   const strips=domStrips(),renames=domRenames(),reqId=srcKey(u),oldId=editId,grp={id:reqId,remark:rm,sourceUrl:u,include:incIn.value.trim(),exclude:excIn.value.trim(),strips,renames,sort:srtIn.value.trim(),updatedAt:new Date().toISOString()};
   const srcNodes=raw.length?raw.slice():Array.isArray(nCache[oldId])?nCache[oldId].slice():Array.isArray(nCache[reqId])?nCache[reqId].slice():[];
   const trFromDraft=draftTr&&(draftUrl===u||!draftUrl)?draftTr:(tCache[oldId]&&groups[oldId]&&groups[oldId].sourceUrl===u?tCache[oldId]:tCache[reqId]||null);
   api(oldId?"PUT":"POST",{group:grp,oldId:oldId||undefined}).then(d=>{
+    if(!d||!d.ok)throw new Error(d&&d.message||"保存失败");
     const fin=d&&d.id||reqId;
     if(oldId&&oldId!==fin){delete nCache[oldId];delete sCache[oldId];delete tCache[oldId]}
     if(trFromDraft)tCache[fin]=trFromDraft;
@@ -301,6 +320,9 @@ $("btnSaveRule").addEventListener("click",()=>{
     next[fin]=Object.assign({},grp,{id:fin});
     if(srcNodes.length){nCache[fin]=srcNodes;sCache[fin]={ok:true}}
     toList();renderList(next);
+  }).catch(err=>{
+    const msg=err&&err.message?err.message:"保存失败";
+    nList.innerHTML='<div class="app-row"><span class="node-tag" style="color:var(--danger)">保存失败：'+esc(msg)+"</span></div>";
   });
 });
 
