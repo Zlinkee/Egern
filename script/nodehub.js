@@ -226,7 +226,7 @@ export default async function (ctx) {
     }));
   }
 
-  if (/^https?:\/\/nodehub\.dev\/api_config(?:\?|$)/.test(url)) {
+  if (/^https?:\/\/nodehub\.dev\/api\/config(?:\?|$)/.test(url)) {
     const cfg = loadConfig();
     if (method === "GET") return jsonOut(200, { ok: true, groups: cfg.groups });
 
@@ -296,7 +296,7 @@ export default async function (ctx) {
     return jsonOut(405, { ok: false, message: "不支持的方法" });
   }
 
-  const m = url.match(/^https?:\/\/nodehub\.dev\/([A-Za-z0-9-]+)(?:\?.*)?$/);
+  const m = url.match(/^https?:\/\/nodehub\.dev\/sub\/([A-Za-z0-9-]+)(?:\?.*)?$/);
   if (!m) return;
 
   const id = m[1];
