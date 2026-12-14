@@ -196,6 +196,78 @@ export default async function (ctx) {
     return list.length ? list : [{ from: "", to: "" }];
   }
 
+  function makeStrictRe(pat, flags, label) {
+    const raw = String(pat || "").trim();
+    if (!raw) return null;
+    try {
+      return new RegExp(raw, flags || "");
+    } catch (e) {
+      throw new Error(`${label}正则表达式无效：${raw}`);
+    }
+  }
+
+  function makeStripMatcher(pat) {
+    const raw = String(pat || "").trim();
+    if (!raw) return null;
+    try {
+      return new RegExp(raw, "g");
+    } catch (e) {
+      return new RegExp(escapeRegExp(raw), "g");
+    }
+  }
+
+  function buildCompiledRules(g) {
+    const rawStrips = normalizeStrips(g);
+    const rawRenames = normalizeRenames(g);
+    return {
+      inc: makeStrictRe(g.include, "", "节点保留"),
+      exc: makeStrictRe(g.exclude, "", "节点排除"),
+      strips: rawStrips.map(makeStripMatcher).filter(Boolean),
+      renames: rawRenames.map((r) => ({
+        re: makeStrictRe(r.from, "g", "匹配原始"),
+        to: r.to
+      })),
+      sortKeys: parseSortKeys(g.sort)
+    };
+  }
+
+  function transformName(origName, rules) {
+    if (rules.inc && !rules.inc.test(origName)) return null;
+    if (rules.exc && rules.exc.test(origName)) return null;
+    let next = origName;
+    if (Array.isArray(rules.strips)) {
+      rules.strips.forEach((re) => {
+        if (re) next = next.replace(re, "");
+      });
+    }
+    if (Array.isArray(rules.renames)) {
+      rules.renames.forEach((r) => {
+        if (r.re && r.to !== "") next = next.replace(r.re, r.to);
+      });
+    }
+    next = next.replace(/\s+/g, " ").trim();
+    return next || null;
+  }
+
+  function previewNodesByRule(rawNodes, g) {
+    const rules = buildCompiledRules(g);
+    const list = Array.isArray(rawNodes) ? rawNodes : [];
+    const mapped = [];
+    list.forEach((item, idx) => {
+      const orig = typeof item === "string"
+        ? item
+        : String((item && item.name) || ("节点 " + (idx + 1)));
+      const next = transformName(orig, rules);
+      if (!next) return;
+      mapped.push({
+        orig,
+        next,
+        changed: next !== orig
+      });
+    });
+    return sortEntriesByKeys(mapped, rules.sortKeys);
+  }
+
   function getNodeName(line, idx) {
     const hashIdx = line.indexOf("#");
     if (hashIdx > -1 && hashIdx < line.length - 1) {
@@ -236,6 +308,15 @@ export default async function (ctx) {
       if (rawBody) payload = JSON.parse(rawBody);
     } catch (e) {
       return jsonOut(400, { ok: false, message: "无效 JSON 请求体" });
+    }
+
+    if (method === "POST" && payload.action === "preview") {
+      try {
+        const items = previewNodesByRule(payload.nodes, payload.rule || {});
+        return jsonOut(200, { ok: true, items });
+      } catch (err) {
+        return jsonOut(400, { ok: false, message: err && err.message ? err.message : String(err) });
+      }
     }
 
     if (method === "POST" && payload.action === "fetch") {
@@ -304,51 +385,8 @@ export default async function (ctx) {
   const group = cfg.groups[id];
   if (!group || !group.sourceUrl) return textOut(404, "Group not found: " + id);
 
-  function makeRe(pat, flags) {
-    const raw = String(pat || "").trim();
-    if (!raw) return null;
-    return new RegExp(raw, flags || "");
-  }
-
-  function makeStripMatcher(pat) {
-    const raw = String(pat || "").trim();
-    if (!raw) return null;
-    try {
-      return new RegExp(raw, "g");
-    } catch (e) {
-      return new RegExp(escapeRegExp(raw), "g");
-    }
-  }
-
-  function transformName(origName, rules) {
-    if (rules.inc && !rules.inc.test(origName)) return null;
-    if (rules.exc && rules.exc.test(origName)) return null;
-    let next = origName;
-    if (Array.isArray(rules.strips)) {
-      rules.strips.forEach((re) => {
-        if (re) next = next.replace(re, "");
-      });
-    }
-    if (Array.isArray(rules.renames)) {
-      rules.renames.forEach((r) => {
-        if (r.re && r.to !== "") next = next.replace(r.re, r.to);
-      });
-    }
-    next = next.replace(/\s+/g, " ").trim();
-    return next || null;
-  }
-
   function applyRules(rawText, g) {
-    const rawStrips = normalizeStrips(g);
-    const rawRenames = normalizeRenames(g);
-    const rules = {
-      inc: makeRe(g.include, ""),
-      exc: makeRe(g.exclude, ""),
-      strips: rawStrips.map(makeStripMatcher).filter(Boolean),
-      renames: rawRenames.map((r) => ({ re: makeRe(r.from, "g"), to: r.to }))
-    };
-    const sortKeys = parseSortKeys(g.sort);
-
+    const rules = buildCompiledRules(g);
     const decoded = decB64(rawText);
     const isB64 = Boolean(decoded && (decoded.includes("://") || decoded.includes("\n")));
     const content = isB64 ? decoded : rawText;
@@ -392,7 +430,7 @@ export default async function (ctx) {
       });
     });
 
-    const sortedLines = sortEntriesByKeys(entries, sortKeys).map((e) => e.line);
+    const sortedLines = sortEntriesByKeys(entries, rules.sortKeys).map((e) => e.line);
     const joined = sortedLines.join("\n");
     return isB64 ? encB64(joined) : joined;
   }
