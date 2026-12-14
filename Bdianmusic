@@ -1,0 +1,52 @@
+name: 波点音乐
+description: 会员调试仅支持收听最高无损 移除部分UI杂项 屏蔽贴片广告弹窗广告
+icon: https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/52/90/9c/52909cfd-0898-ac22-8907-052708a05375/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.png
+
+body_rewrites:
+- response_jq:
+    match: (?i)^https:\/\/us\.l\.qq\.com\/exapp
+    filter: .data[].list[].img=""|.data[].list[].img2=""|.data[].list[].video=""|.data[].list[].corporate_logo=""|.data[].list[].app_download_info.applogo=""|.data[].list[].ext.applogo=""|.data[].list[].ext.applogo512=""|.data[].list[].ext.alist["2025"].aid.iconurl=""|.data[].list[].floating_zone.image_url=""
+- response_jq:
+    match: (?i)^https:\/\/bd-api\.kuwo\.cn\/api\/service\/global\/config\/scene
+    filter: .data.showShopEntry|=false
+- response_jq:
+    match: (?i)^https:\/\/bd-api\.kuwo\.cn\/api\/search\/topic\/word\/list
+    filter: .data.hotWord|=.[10:]|.data|=del(.kingKong,.searchFind,.hotTopic)
+- response_jq:
+    match: (?i)^https:\/\/bd-api\.kuwo\.cn\/api\/play\/sound\/effect\/list
+    filter: .data.list[]|=(.vipType="free"|.audition=0|.url=""|del(.auditionMusic))
+- response_jq:
+    match: (?i)^https:\/\/bd-api\.kuwo\.cn\/api\/service\/home\/index
+    filter: .data.moduleList|=map(select(.id!=0 and .id!=6 and .id!=5 and .id!=9 and .id!=4 and .id!=13))
+
+map_locals:
+- match: (?i)^http:\/\/log\.kuwo\.cn\/music\.yl\?(?:[^#?&]+&)*encv=1
+  status_code: 200
+  headers:
+    Content-Type: application/json
+  body: '{}'
+- match: (?i)^https:\/\/bd-api\.kuwo\.cn\/api\/(?:advert\/earning\/app\/config|service\/conf\/all|service\/global\/config\/vipEnter|pay\/vip\/lowPriceText|service\/banner|advert\/free\/config|popup)
+  status_code: 200
+  headers:
+    Content-Type: application/json
+  body: '{}'
+
+scriptings:
+- http_response:
+    name: 请求播放
+    match: (?i)^https:\/\/bd-api\.kuwo\.cn\/api\/play\/music\/v2\/(checkRight|audioUrl)
+    script_url: https://github.com/zlinkee/script/raw/refs/heads/main/bdian.js
+    timeout: 10
+    body_required: true
+- http_response:
+    name: 会员配置
+    match: (?i)^https:\/\/bd-api\.kuwo\.cn\/api\/(ucenter\/users\/pub|ucenter\/users\/login)
+    script_url: https://github.com/zlinkee/script/raw/refs/heads/main/bdian.js
+    timeout: 5
+    body_required: true
+
+mitm:
+  hostnames:
+    includes:
+    - us.l.qq.com
+    - bd-api.kuwo.cn
