@@ -1,7 +1,7 @@
 name: 脚本转换
 description: 规则集与重写脚本转换为Egern可用配置
 icon: https://raw.githubusercontent.com/Script-Hub-Org/Script-Hub/main/assets/icon-dark.png
-author: @小白脸 @xream @keywos @ckyb
+homepage: https://github.com/Script-Hub-Org/Script-Hub/wiki
 open_url: https://script.hub
 
 scriptings:
