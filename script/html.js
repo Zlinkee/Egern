@@ -5,12 +5,12 @@ const HTML_HEAD = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta id="tm" name="theme-color" content="#F1F1F1">
-<meta name="apple-mobile-web-app-title" content="NodeHub">
+<meta name="apple-mobile-web-app-title" content="订阅管理">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/7b/73/977b73aa-4a34-260e-b742-a73718e530a4/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.png">
 <link rel="icon" href="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/7b/73/977b73aa-4a34-260e-b742-a73718e530a4/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.png">
-<title>NodeHub</title>
+<title>订阅管理</title>
 `;
 
 const HTML_STYLE = `<style>
@@ -111,7 +111,14 @@ const HTML_BODY = `</head>
 
 const HTML_SCRIPT = `<script>
 (()=>{
-const API={list:"/api/list",save:"/api/save",del:"/api/del",pull:"/api/pull",preview:"/api/preview"};
+const BASE_URL="https://node.hub";
+const API={
+  list:BASE_URL+"/list",
+  save:BASE_URL+"/save",
+  del:BASE_URL+"/del",
+  pull:BASE_URL+"/pull",
+  preview:BASE_URL+"/preview"
+};
 const ORDER_KEY="sub_card_order_v1";
 const RULES=[
   {key:"keep",label:"节点保留",add:"添加节点保留",ph:"输入正则",rn:0},
@@ -400,7 +407,7 @@ const renderList=items=>{
     const acts=document.createElement("div");acts.className="sub-acts";
 
     const cp=mkBtn("ibtn ibtn--copy","复制订阅链接",SVG.copy,0);
-    cp.addEventListener("click",e=>{if(dragLock){e.preventDefault();return}copyText(it.subUrl||(location.origin+"/sub/"+it.id))});
+    cp.addEventListener("click",e=>{if(dragLock){e.preventDefault();return}copyText(it.subUrl||(BASE_URL+"/sub/"+it.id))});
 
     const dl=mkBtn("ibtn ibtn--del","删除订阅分组",SVG.del,0);
     dl.addEventListener("click",e=>{if(dragLock){e.preventDefault();return}post(API.del,{id:it.id}).then(d=>{delete errMap[it.id];delete errMap[it.url];delete stText[it.id];delete stText[it.url];const next=Array.isArray(d.items)?d.items:itemsCache.filter(x=>x!==it);writeSavedOrder(next);renderList(next);toast("已删除分组")}).catch(err=>toast(withPrefix("删除失败",err,"无法删除分组")))});
