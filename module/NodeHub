@@ -1,17 +1,17 @@
 name: 订阅管理
 description: 本地管理订阅对节点筛选保留排除修改等操作
-open_url: https://nodehub.dev/Page
+open_url: https://node.hub/home
 icon: https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/7b/73/977b73aa-4a34-260e-b742-a73718e530a4/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.png
 
 scriptings:
 - http_request:
-    name: NodeHub:前端
-    match: ^https:\/\/nodehub\.dev\/Page
+    name: 订阅前端
+    match: ^https:\/\/node\.hub\/home
     script_url: https://github.com/zlinkee/Egern/raw/refs/heads/main/script/html.js
     timeout: 10
 - http_request:
-    name: NodeHub:后端
-    match: ^https:\/\/nodehub\.dev\/(api|sub)
+    name: 订阅后端
+    match: ^https:\/\/node\.hub\/
     script_url: https://github.com/zlinkee/Egern/raw/refs/heads/main/script/nodehub.js
     timeout: 30
     body_required: true
@@ -19,4 +19,4 @@ scriptings:
 mitm:
   hostnames:
     includes:
-    - nodehub.dev
+    - node.hub
