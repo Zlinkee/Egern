@@ -387,11 +387,24 @@ function toRegex(expr, forceGlobal = false) {
   }
 }
 
+function parseSortKeywords(sortList) {
+  const keywords = [];
+  (Array.isArray(sortList) ? sortList : []).forEach((entry) => {
+    String(entry || "")
+      .split(/[>＞\r\n]+/)
+      .forEach((part) => {
+        const kw = part.trim();
+        if (kw) keywords.push(kw.toLowerCase());
+      });
+  });
+  return keywords;
+}
+
 function applyRules(nodes, rules = {}) {
-  let list = Array.isArray(nodes) ? nodes.map((n) => Object.assign({}, n)) : [];
+  let list = Array.isArray(nodes) ? nodes.map((n, idx) => Object.assign({}, n, { _idx: idx })) : [];
   const keep = (rules.keep || []).map((s) => String(s || "").trim()).filter(Boolean);
   const exclude = (rules.exclude || []).map((s) => String(s || "").trim()).filter(Boolean);
-  const sort = (rules.sort || []).map((s) => String(s || "").trim()).filter(Boolean);
+  const sortKeywords = parseSortKeywords(rules.sort);
   const delName = (rules.deleteName || []).map((s) => String(s || "").trim()).filter(Boolean);
   const rename = Array.isArray(rules.rename) ? rules.rename : [];
 
@@ -409,28 +422,20 @@ function applyRules(nodes, rules = {}) {
     }
   }
 
-  if (sort.length) {
-    const order = sort.map((s) => s.toLowerCase());
-    const desc = order.some((o) => o === "desc" || o === "倒序");
-    const score = (name) => {
+  if (sortKeywords.length) {
+    const rankOf = (name) => {
       const low = String(name || "").toLowerCase();
-      for (let i = 0; i < order.length; i++) {
-        if (order[i] === "asc" || order[i] === "正序") return 500 + i;
-        if (order[i] === "desc" || order[i] === "倒序") return 600 + i;
-        const re = toRegex(order[i]);
-        if (re && re.test(name)) return i;
-        if (low.includes(order[i])) return i;
+      for (let i = 0; i < sortKeywords.length; i++) {
+        if (low.includes(sortKeywords[i])) return i;
       }
-      return order.length + 10;
+      return sortKeywords.length;
     };
 
     list.sort((a, b) => {
-      const sa = score(a.name);
-      const sb = score(b.name);
-      if (sa !== sb) return sa - sb;
-      return desc
-        ? b.name.localeCompare(a.name, "zh-CN")
-        : a.name.localeCompare(b.name, "zh-CN");
+      const ra = rankOf(a.name);
+      const rb = rankOf(b.name);
+      if (ra !== rb) return ra - rb;
+      return a._idx - b._idx;
     });
   }
 
@@ -460,7 +465,12 @@ function applyRules(nodes, rules = {}) {
     });
   }
 
-  return list.map((n) => Object.assign({}, n, { raw: rebuildNodeRaw(n) }));
+  return list.map((n) => {
+    const copy = Object.assign({}, n);
+    delete copy._idx;
+    copy.raw = rebuildNodeRaw(copy);
+    return copy;
+  });
 }
 
 function pickUserInfo(headers) {
