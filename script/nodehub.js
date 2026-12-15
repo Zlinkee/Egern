@@ -1,452 +1,739 @@
-export default async function (ctx) {
-  const req = ctx.request || {};
-  const url = String(req.url || "");
-  const method = String(req.method || "GET").toUpperCase();
-  const CONFIG_KEY = "NodeHub";
-  const SUB_UA = "Shadowrocket/3218 CFNetwork/3860.600.12 Darwin/25.5.2 iPhone18,2";
+const STORE_KEY = "NodeHub";
+const ROCKET_UA = "Shadowrocket/3218 CFNetwork/3860.600.12 Darwin/25.5.0 iPhone18.1";
 
-  function loadConfig() {
-    try {
-      const raw = ctx.storage.get(CONFIG_KEY);
-      if (!raw) return { groups: {} };
-      const parsed = JSON.parse(String(raw));
-      if (parsed && typeof parsed === "object" && parsed.groups && typeof parsed.groups === "object") {
-        return { groups: parsed.groups };
-      }
-      return { groups: {} };
-    } catch (e) {
-      return { groups: {} };
-    }
-  }
+function createDefaultStore() {
+  const now = Date.now();
+  return {
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    order: [],
+    items: {}
+  };
+}
 
-  function saveConfig(cfg) {
-    ctx.storage.set(CONFIG_KEY, JSON.stringify({ groups: cfg.groups || {} }));
-  }
-
-  function jsonOut(status, obj) {
-    return {
-      response: {
-        status,
-        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache" },
-        body: JSON.stringify(obj)
-      }
-    };
-  }
-
-  function textOut(status, body, extraHeaders) {
-    const headers = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" };
-    if (extraHeaders && typeof extraHeaders === "object") {
-      Object.keys(extraHeaders).forEach((k) => {
-        if (extraHeaders[k] !== undefined && extraHeaders[k] !== "") headers[k] = extraHeaders[k];
-      });
-    }
-    return {
-      response: {
-        status,
-        headers,
-        body: String(body)
-      }
-    };
-  }
-
-  /* 根据原始订阅地址确定性生成特征标识（与前端保持一致） */
-  function genSourceKey(sourceUrl) {
-    const raw = String(sourceUrl || "").trim();
-    let h1 = 0x811c9dc5;
-    let h2 = 0x01000193;
-    for (let i = 0; i < raw.length; i++) {
-      const c = raw.charCodeAt(i);
-      h1 ^= c;
-      h1 = Math.imul(h1, 0x01000193) >>> 0;
-      h2 ^= (c + i * 31);
-      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
-    }
-    const hex = (h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0")).slice(0, 12);
-    let hostTag = "";
-    try {
-      const u = new URL(raw);
-      hostTag = u.hostname.replace(/^www\./i, "").split(".")[0].toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8);
-    } catch (e) {}
-    return `${hostTag ? hostTag + "-" : ""}${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
-  }
-
-  function escapeRegExp(s) {
-    return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
-
-  function decB64(str) {
-    const clean = str.replace(/\s+/g, "");
-    if (!clean || clean.length < 8 || !/^[A-Za-z0-9+/=_-]+$/.test(clean)) return null;
-    try {
-      let norm = clean.replace(/-/g, "+").replace(/_/g, "/");
-      while (norm.length % 4) norm += "=";
-      const bin = atob(norm);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function encB64(str) {
-    try {
-      const bytes = new TextEncoder().encode(str);
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    } catch (e) {
-      return str;
-    }
-  }
-
-  function toBytes(numStr, unitStr) {
-    const n = parseFloat(numStr);
-    if (!isFinite(n)) return 0;
-    const u = String(unitStr || "GB").toUpperCase();
-    const mul = u.startsWith("T") ? 1024 ** 4 : u.startsWith("G") ? 1024 ** 3 : u.startsWith("M") ? 1024 ** 2 : u.startsWith("K") ? 1024 : 1;
-    return Math.round(n * mul);
-  }
-
-  function fmtGB(bytes) {
-    return (Math.max(0, bytes) / (1024 ** 3)).toFixed(2) + "GB";
-  }
-
-  function parseTrafficLine(rawText) {
-    const decoded = decB64(String(rawText || ""));
-    const src = (decoded && (decoded.includes("://") || decoded.includes("\n") || decoded.includes("STATUS="))) ? decoded : String(rawText || "");
-    const lines = src.split(/\r?\n/);
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
-      const pos = line.indexOf("STATUS=");
-      if (pos === -1) continue;
-      const info = line.slice(pos + 7);
-      const upM = info.match(/↑\s*[:：]?\s*([0-9.]+)\s*([KMGTP]?i?B)/i);
-      const dnM = info.match(/↓\s*[:：]?\s*([0-9.]+)\s*([KMGTP]?i?B)/i);
-      const ttM = info.match(/TOT\s*[:：]?\s*([0-9.]+)\s*([KMGTP]?i?B)/i);
-      const exM = info.match(/Expires?\s*[:：]?\s*([^\r\n|]+)/i);
-
-      const upB = upM ? toBytes(upM[1], upM[2]) : 0;
-      const dnB = dnM ? toBytes(dnM[1], dnM[2]) : 0;
-      const ttB = ttM ? toBytes(ttM[1], ttM[2]) : 0;
-      const remB = Math.max(0, ttB - upB - dnB);
-
-      const expRaw = exM ? exM[1].trim() : "";
-      const isLong = !expRaw || /长期|永久|无限|never/i.test(expRaw);
-      const expText = isLong ? "长期" : expRaw;
-      let expTs = 0;
-      if (!isLong) {
-        const parsedTs = Date.parse(expRaw.replace(/\//g, "-"));
-        if (isFinite(parsedTs)) expTs = Math.floor(parsedTs / 1000);
-      }
-
-      return {
-        totalText: ttM ? (ttM[1] + ttM[2].toUpperCase()) : fmtGB(ttB),
-        remainText: fmtGB(remB),
-        expireText: expText,
-        header: `upload=${upB}; download=${dnB}; total=${ttB}; expire=${expTs}`
-      };
-    }
-    return null;
-  }
-
-  function isStatusItem(line) {
-    return /^STATUS=/i.test(String(line || "").trim());
-  }
-
-  function parseSortKeys(sortStr) {
-    return String(sortStr || "")
-      .split(/[>|/,\uFF0C\r\n]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-
-  function getSortRank(name, keys) {
-    if (!keys || !keys.length) return 0;
-    const target = String(name || "");
-    for (let i = 0; i < keys.length; i++) {
-      if (target.includes(keys[i])) return i;
-    }
-    return keys.length;
-  }
-
-  function sortEntriesByKeys(entries, keys) {
-    if (!Array.isArray(entries) || !keys || !keys.length) return Array.isArray(entries) ? entries.slice() : [];
-    return entries
-      .map((entry, idx) => ({
-        entry,
-        idx,
-        rank: getSortRank(entry.name, keys)
-      }))
-      .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx))
-      .map((x) => x.entry);
-  }
-
-  function normalizeStrips(g) {
-    if (!Array.isArray(g && g.strips)) return [];
-    return g.strips.map((s) => String(s || "").trim()).filter(Boolean);
-  }
-
-  function normalizeRenames(g) {
-    if (!Array.isArray(g && g.renames)) return [{ from: "", to: "" }];
-    const list = g.renames.map((r) => ({
-      from: String((r && r.from) || "").trim(),
-      to: (r && r.to !== undefined) ? String(r.to) : ""
-    }));
-    return list.length ? list : [{ from: "", to: "" }];
-  }
-
-  function makeStrictRe(pat, flags, label) {
-    const raw = String(pat || "").trim();
-    if (!raw) return null;
-    try {
-      return new RegExp(raw, flags || "");
-    } catch (e) {
-      throw new Error(`${label}正则表达式无效：${raw}`);
-    }
-  }
-
-  function makeStripMatcher(pat) {
-    const raw = String(pat || "").trim();
-    if (!raw) return null;
-    try {
-      return new RegExp(raw, "g");
-    } catch (e) {
-      return new RegExp(escapeRegExp(raw), "g");
-    }
-  }
-
-  function buildCompiledRules(g) {
-    const rawStrips = normalizeStrips(g);
-    const rawRenames = normalizeRenames(g);
-    return {
-      inc: makeStrictRe(g.include, "", "节点保留"),
-      exc: makeStrictRe(g.exclude, "", "节点排除"),
-      strips: rawStrips.map(makeStripMatcher).filter(Boolean),
-      renames: rawRenames.map((r) => ({
-        re: makeStrictRe(r.from, "g", "匹配原始"),
-        to: r.to
-      })),
-      sortKeys: parseSortKeys(g.sort)
-    };
-  }
-
-  function transformName(origName, rules) {
-    if (rules.inc && !rules.inc.test(origName)) return null;
-    if (rules.exc && rules.exc.test(origName)) return null;
-    let next = origName;
-    if (Array.isArray(rules.strips)) {
-      rules.strips.forEach((re) => {
-        if (re) next = next.replace(re, "");
-      });
-    }
-    if (Array.isArray(rules.renames)) {
-      rules.renames.forEach((r) => {
-        if (r.re && r.to !== "") next = next.replace(r.re, r.to);
-      });
-    }
-    next = next.replace(/\s+/g, " ").trim();
-    return next || null;
-  }
-
-  function previewNodesByRule(rawNodes, g) {
-    const rules = buildCompiledRules(g);
-    const list = Array.isArray(rawNodes) ? rawNodes : [];
-    const mapped = [];
-    list.forEach((item, idx) => {
-      const orig = typeof item === "string"
-        ? item
-        : String((item && item.name) || ("节点 " + (idx + 1)));
-      const next = transformName(orig, rules);
-      if (!next) return;
-      mapped.push({
-        orig,
-        next,
-        changed: next !== orig
-      });
-    });
-    return sortEntriesByKeys(mapped, rules.sortKeys);
-  }
-
-  function getNodeName(line, idx) {
-    const hashIdx = line.indexOf("#");
-    if (hashIdx > -1 && hashIdx < line.length - 1) {
-      try {
-        return decodeURIComponent(line.slice(hashIdx + 1)).trim() || ("节点 " + (idx + 1));
-      } catch (e) {
-        return line.slice(hashIdx + 1).trim() || ("节点 " + (idx + 1));
+function normalizeOrder(orderArr, itemsObj) {
+  const keys = Object.keys(itemsObj || {});
+  const seen = new Set();
+  const out = [];
+  if (Array.isArray(orderArr)) {
+    for (const id of orderArr) {
+      const k = String(id || "").trim();
+      if (k && Object.prototype.hasOwnProperty.call(itemsObj, k) && !seen.has(k)) {
+        seen.add(k);
+        out.push(k);
       }
     }
-    if (/^vmess:\/\//i.test(line)) {
-      const jsonStr = decB64(line.slice(8));
-      if (jsonStr) {
-        try {
-          const obj = JSON.parse(jsonStr);
-          if (obj && obj.ps) return String(obj.ps).trim() || ("节点 " + (idx + 1));
-        } catch (e) {}
-      }
-    }
-    return line.trim();
   }
-
-  function extractNodes(rawText) {
-    const decoded = decB64(rawText);
-    const src = (decoded && (decoded.includes("://") || decoded.includes("\n"))) ? decoded : rawText;
-    return src.split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !isStatusItem(s)).map((line, i) => ({
-      name: getNodeName(line, i),
-      raw: line
-    }));
+  for (const k of keys) {
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(k);
+    }
   }
+  return out;
+}
 
-  if (/^https?:\/\/node\.hub\/api\/config(?:\?|$)/.test(url)) {
-    const cfg = loadConfig();
-    if (method === "GET") return jsonOut(200, { ok: true, groups: cfg.groups });
+function resJson(ctx, data, status = 200) {
+  return ctx.respond({
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    },
+    body: JSON.stringify(data, null, 2)
+  });
+}
 
-    let payload = {};
-    try {
-      const rawBody = typeof req.body === "string" ? req.body : (req.text ? await req.text() : "");
-      if (rawBody) payload = JSON.parse(rawBody);
-    } catch (e) {
-      return jsonOut(400, { ok: false, message: "无效 JSON 请求体" });
-    }
+function resErr(ctx, error, status = 400) {
+  return resJson(ctx, { ok: false, error: String(error || "请求处理失败") }, status);
+}
 
-    if (method === "POST" && payload.action === "preview") {
-      try {
-        const items = previewNodesByRule(payload.nodes, payload.rule || {});
-        return jsonOut(200, { ok: true, items });
-      } catch (err) {
-        return jsonOut(400, { ok: false, message: err && err.message ? err.message : String(err) });
-      }
-    }
+function resText(ctx, text, status = 200, extraHeaders = {}) {
+  return ctx.respond({
+    status,
+    headers: Object.assign(
+      {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store"
+      },
+      extraHeaders
+    ),
+    body: String(text)
+  });
+}
 
-    if (method === "POST" && payload.action === "fetch") {
-      const targetUrl = String(payload.url || "").trim();
-      if (!targetUrl) return jsonOut(400, { ok: false, message: "缺少订阅地址" });
-      try {
-        const res = await ctx.http.get(targetUrl, { headers: { "User-Agent": SUB_UA } });
-        if (!res || res.status >= 400) {
-          return jsonOut(502, { ok: false, message: "HTTP " + (res ? res.status : "unknown") });
-        }
-        const rawBody = await res.text();
-        return jsonOut(200, {
-          ok: true,
-          nodes: extractNodes(rawBody),
-          traffic: parseTrafficLine(rawBody)
-        });
-      } catch (err) {
-        return jsonOut(502, { ok: false, message: err && err.message ? err.message : String(err) });
-      }
-    }
-
-    if (method === "POST" || method === "PUT") {
-      const g = payload.group || {};
-      const sourceUrl = String(g.sourceUrl || "").trim();
-      if (!sourceUrl) return jsonOut(400, { ok: false, message: "原始订阅地址不能为空" });
-
-      const id = genSourceKey(sourceUrl);
-      const oldId = String(payload.oldId || g.id || "").trim();
-      if (oldId && oldId !== id && cfg.groups[oldId]) {
-        delete cfg.groups[oldId];
-      }
-
-      const strips = normalizeStrips(g);
-      const renames = normalizeRenames(g);
-      cfg.groups[id] = {
-        id,
-        remark: String(g.remark || "未命名分组").trim(),
-        sourceUrl,
-        include: String(g.include || "").trim(),
-        exclude: String(g.exclude || "").trim(),
-        strips,
-        renames,
-        sort: String(g.sort || "").trim(),
-        updatedAt: String(g.updatedAt || new Date().toISOString())
-      };
-      saveConfig(cfg);
-      return jsonOut(200, { ok: true, id, groups: cfg.groups });
-    }
-
-    if (method === "DELETE") {
-      const delId = String(payload.id || "").trim();
-      if (!delId) return jsonOut(400, { ok: false, message: "缺少分组 ID" });
-      delete cfg.groups[delId];
-      saveConfig(cfg);
-      return jsonOut(200, { ok: true, groups: cfg.groups });
-    }
-
-    return jsonOut(405, { ok: false, message: "不支持的方法" });
-  }
-
-  const m = url.match(/^https?:\/\/node\.hub\/sub\/([A-Za-z0-9-]+)(?:\?.*)?$/);
-  if (!m) return;
-
-  const id = m[1];
-  const cfg = loadConfig();
-  const group = cfg.groups[id];
-  if (!group || !group.sourceUrl) return textOut(404, "Group not found: " + id);
-
-  function applyRules(rawText, g) {
-    const rules = buildCompiledRules(g);
-    const decoded = decB64(rawText);
-    const isB64 = Boolean(decoded && (decoded.includes("://") || decoded.includes("\n")));
-    const content = isB64 ? decoded : rawText;
-
-    const entries = [];
-    content.split(/\r?\n/).forEach((rawLine, idx) => {
-      const line = rawLine.trim();
-      if (!line || isStatusItem(line)) return;
-
-      if (/^vmess:\/\//i.test(line)) {
-        const b64Part = line.slice(8);
-        const jsonStr = decB64(b64Part);
-        if (jsonStr) {
-          try {
-            const obj = JSON.parse(jsonStr);
-            const origPs = obj.ps !== undefined ? String(obj.ps) : ("节点 " + (idx + 1));
-            const finalPs = transformName(origPs, rules);
-            if (!finalPs) return;
-            obj.ps = finalPs;
-            entries.push({
-              name: finalPs,
-              line: "vmess://" + encB64(JSON.stringify(obj))
-            });
-            return;
-          } catch (e) {}
-        }
-      }
-
-      const hashIdx = line.indexOf("#");
-      const prefix = hashIdx > -1 ? line.slice(0, hashIdx) : line;
-      const origName = hashIdx > -1
-        ? (() => { try { return decodeURIComponent(line.slice(hashIdx + 1)); } catch (e) { return line.slice(hashIdx + 1); } })()
-        : ("节点 " + (idx + 1));
-
-      const finalName = transformName(origName, rules);
-      if (!finalName) return;
-
-      entries.push({
-        name: finalName,
-        line: prefix + "#" + encodeURIComponent(finalName)
-      });
-    });
-
-    const sortedLines = sortEntriesByKeys(entries, rules.sortKeys).map((e) => e.line);
-    const joined = sortedLines.join("\n");
-    return isB64 ? encB64(joined) : joined;
-  }
+function saveStore(ctx, store) {
+  const now = Date.now();
+  const items = store && store.items && typeof store.items === "object" ? store.items : {};
+  const normalized = {
+    version: (store && store.version) || 1,
+    createdAt: (store && store.createdAt) || now,
+    updatedAt: now,
+    order: normalizeOrder(store && store.order, items),
+    items
+  };
 
   try {
-    const res = await ctx.http.get(group.sourceUrl, { headers: { "User-Agent": SUB_UA } });
-    if (!res || res.status >= 400) return textOut(502, "Upstream status: " + (res ? res.status : "unknown"));
-    const rawBody = await res.text();
-    const traffic = parseTrafficLine(rawBody);
-    const finalBody = applyRules(rawBody, group);
-    const extraHeaders = {};
-    if (traffic && traffic.header) {
-      extraHeaders["Subscription-Userinfo"] = traffic.header;
+    const storage = ctx && ctx.storage;
+    if (storage) {
+      if (typeof storage.set === "function") {
+        storage.set(STORE_KEY, JSON.stringify(normalized, null, 2));
+      } else if (typeof storage.setJSON === "function") {
+        storage.setJSON(STORE_KEY, normalized);
+      }
     }
-    return textOut(200, finalBody, extraHeaders);
-  } catch (err) {
-    return textOut(502, "Fetch upstream error: " + (err && err.message ? err.message : String(err)));
+  } catch (_) {}
+
+  return normalized;
+}
+
+function loadStore(ctx) {
+  const storage = ctx && ctx.storage;
+  let existed = false;
+
+  try {
+    if (storage) {
+      if (typeof storage.get === "function") {
+        const raw = storage.get(STORE_KEY);
+        if (raw !== null && raw !== undefined && String(raw).trim() !== "") {
+          existed = true;
+          const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (parsed && typeof parsed === "object") {
+            const items = parsed.items && typeof parsed.items === "object" ? parsed.items : {};
+            return {
+              version: parsed.version || 1,
+              createdAt: parsed.createdAt || Date.now(),
+              updatedAt: parsed.updatedAt || Date.now(),
+              order: normalizeOrder(parsed.order, items),
+              items
+            };
+          }
+        }
+      }
+
+      if (typeof storage.getJSON === "function") {
+        const parsed = storage.getJSON(STORE_KEY);
+        if (parsed && typeof parsed === "object") {
+          existed = true;
+          const items = parsed.items && typeof parsed.items === "object" ? parsed.items : {};
+          return {
+            version: parsed.version || 1,
+            createdAt: parsed.createdAt || Date.now(),
+            updatedAt: parsed.updatedAt || Date.now(),
+            order: normalizeOrder(parsed.order, items),
+            items
+          };
+        }
+      }
+    }
+  } catch (_) {}
+
+  const initStore = createDefaultStore();
+  if (!existed) {
+    return saveStore(ctx, initStore);
   }
+  return initStore;
+}
+
+function makeSubId(urlStr) {
+  let sig = String(urlStr || "").trim();
+  try {
+    const u = new URL(sig);
+    const keys = [...u.searchParams.keys()].sort();
+    const q = keys
+      .map((k) => `${k}=${u.searchParams.getAll(k).sort().join(",")}`)
+      .join("&");
+    const portPart = u.port ? `:${u.port}` : "";
+    sig = `${u.protocol.toLowerCase()}//${u.hostname.toLowerCase()}${portPart}${u.pathname}${q ? "?" + q : ""}`;
+  } catch (_) {}
+
+  let h1 = 2166136261;
+  let h2 = 16777619;
+  let h3 = 0x811c9dc5;
+  for (let i = 0; i < sig.length; i++) {
+    const c = sig.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619);
+    h2 = Math.imul(h2 ^ (c + i), 2246822519);
+    h3 = Math.imul(h3 ^ (c * 131 + i), 3266489917);
+  }
+
+  const digitsPool =
+    (h1 >>> 0).toString().padStart(10, "0") +
+    (h2 >>> 0).toString().padStart(10, "0") +
+    (h3 >>> 0).toString().padStart(10, "0");
+  const letters = "abcdefghjkmnpqrstuvwxyz";
+  const l1 = letters[(h1 >>> 3) % letters.length];
+  const l2 = letters[(h2 >>> 5) % letters.length];
+
+  const d1 = digitsPool.slice(0, 2);
+  const d2 = digitsPool.slice(2, 5);
+  const d3 = digitsPool.slice(5, 6);
+
+  return `${d1}${l1}${d2}${l2}${d3}`.slice(0, 8);
+}
+
+function b64Dec(str) {
+  let c = String(str || "")
+    .replace(/\s+/g, "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  if (!c) return "";
+  while (c.length % 4) c += "=";
+
+  try {
+    if (typeof atob === "function") {
+      const b = atob(c);
+      const u = new Uint8Array(b.length);
+      for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      return new TextDecoder("utf-8", { fatal: false }).decode(u);
+    }
+  } catch (_) {}
+  return "";
+}
+
+function b64Enc(str) {
+  try {
+    if (typeof btoa === "function") {
+      const u = new TextEncoder().encode(String(str || ""));
+      let b = "";
+      for (let i = 0; i < u.length; i++) b += String.fromCharCode(u[i]);
+      return btoa(b);
+    }
+  } catch (_) {}
+  return "";
+}
+
+function sizeToGb(valStr) {
+  const m = String(valStr || "")
+    .trim()
+    .match(/^([\d.]+)\s*(TB|GB|MB|KB|B)?$/i);
+  if (!m) return NaN;
+  const num = parseFloat(m[1]);
+  if (!isFinite(num)) return NaN;
+
+  const unit = (m[2] || "GB").toUpperCase();
+  if (unit === "TB") return num * 1024;
+  if (unit === "GB") return num;
+  if (unit === "MB") return num / 1024;
+  if (unit === "KB") return num / (1024 * 1024);
+  return num / (1024 * 1024 * 1024);
+}
+
+function fmtGbAuto(gb) {
+  if (!isFinite(gb)) return "0 B";
+  const sign = gb < 0 ? "-" : "";
+  const absGb = Math.abs(gb);
+  if (absGb === 0) return "0 B";
+
+  if (absGb >= 1024) return `${sign}${Math.round((absGb / 1024) * 100) / 100} TB`;
+  if (absGb >= 1) return `${sign}${Math.round(absGb * 100) / 100} GB`;
+  const mb = absGb * 1024;
+  if (mb >= 1) return `${sign}${Math.round(mb * 100) / 100} MB`;
+  const kb = mb * 1024;
+  if (kb >= 1) return `${sign}${Math.round(kb * 100) / 100} KB`;
+  return `${sign}${Math.round(kb * 1024)} B`;
+}
+
+function parseStatusLine(line) {
+  const raw = String(line || "").replace(/^STATUS=/i, "").trim();
+  const upM = raw.match(/↑\s*:\s*([\d.]+\s*(?:TB|GB|MB|KB|B)?)/i);
+  const dnM = raw.match(/↓\s*:\s*([\d.]+\s*(?:TB|GB|MB|KB|B)?)/i);
+  const totM = raw.match(/TOT\s*:\s*([\d.]+\s*(?:TB|GB|MB|KB|B)?)/i);
+  const expM = raw.match(/Expires?\s*:\s*([^\s💡,]+)/i);
+
+  const upGb = upM ? sizeToGb(upM[1]) : 0;
+  const dnGb = dnM ? sizeToGb(dnM[1]) : 0;
+  const totGb = totM ? sizeToGb(totM[1]) : NaN;
+  const remGb = isFinite(totGb)
+    ? Math.max(0, totGb - (isFinite(upGb) ? upGb : 0) - (isFinite(dnGb) ? dnGb : 0))
+    : NaN;
+
+  const expireRaw = expM ? expM[1].trim() : "";
+  const isForever = !expireRaw || /长期|永久|无限|unlimited/i.test(expireRaw);
+  const expPart = isForever ? "长期有效" : `到期 ${expireRaw}`;
+  const display = isFinite(totGb)
+    ? `${fmtGbAuto(totGb)} → ${fmtGbAuto(remGb)}  ${expPart}`
+    : expPart;
+
+  const toBytes = (gb) => (isFinite(gb) ? Math.round(gb * 1073741824) : 0);
+  let expTs = 0;
+  if (!isForever && expireRaw) {
+    const ts = Date.parse(expireRaw);
+    if (!isNaN(ts)) expTs = Math.floor(ts / 1000);
+  }
+
+  const userinfo = isFinite(totGb)
+    ? `upload=${toBytes(upGb)}; download=${toBytes(dnGb)}; total=${toBytes(totGb)}; expire=${expTs}`
+    : "";
+
+  return { display, userinfo };
+}
+
+function extractRocketContent(rawText) {
+  let t = String(rawText || "").trim();
+  if (!t) return { lines: [], status: null };
+
+  if (!t.includes("://") && !t.toUpperCase().includes("STATUS=")) {
+    const dec = b64Dec(t);
+    if (dec && (dec.includes("://") || dec.toUpperCase().includes("STATUS="))) {
+      t = dec.trim();
+    }
+  }
+
+  const lines = t
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  let status = null;
+  const nodeLines = [];
+  lines.forEach((l) => {
+    if (/^STATUS=/i.test(l)) {
+      status = parseStatusLine(l);
+      return;
+    }
+    nodeLines.push(l);
+  });
+
+  return { lines: nodeLines, status };
+}
+
+function parseRocketNodes(lines) {
+  const nodes = [];
+  lines.forEach((line, idx) => {
+    if (!line.includes("://")) return;
+
+    if (line.startsWith("vmess://")) {
+      const j = b64Dec(line.slice(8).trim());
+      if (j) {
+        try {
+          const o = JSON.parse(j);
+          nodes.push({
+            id: `n_${idx}`,
+            name: String(o.ps || o.remarks || `VMess-${idx + 1}`),
+            raw: line,
+            protocol: "vmess",
+            vmessObj: o
+          });
+          return;
+        } catch (_) {}
+      }
+      nodes.push({
+        id: `n_${idx}`,
+        name: `VMess-${idx + 1}`,
+        raw: line,
+        protocol: "vmess"
+      });
+      return;
+    }
+
+    const hi = line.indexOf("#");
+    if (hi !== -1) {
+      const prefix = line.slice(0, hi);
+      const frag = line.slice(hi + 1);
+      let name = frag;
+      try {
+        name = decodeURIComponent(frag);
+      } catch (_) {}
+
+      nodes.push({
+        id: `n_${idx}`,
+        name: name || `节点-${idx + 1}`,
+        raw: line,
+        prefix,
+        protocol: line.split("://")[0] || "link"
+      });
+      return;
+    }
+
+    nodes.push({
+      id: `n_${idx}`,
+      name: `${line.split("://")[0].toUpperCase()}-${idx + 1}`,
+      raw: line,
+      prefix: line,
+      protocol: line.split("://")[0] || "link"
+    });
+  });
+
+  return nodes;
+}
+
+function rebuildNodeRaw(node) {
+  if (node.protocol === "vmess" && node.vmessObj) {
+    const b64 = b64Enc(JSON.stringify(Object.assign({}, node.vmessObj, { ps: node.name })));
+    return b64 ? `vmess://${b64}` : node.raw;
+  }
+  return node.prefix ? `${node.prefix}#${encodeURIComponent(node.name)}` : node.raw;
+}
+
+function toRegex(expr, forceGlobal = false) {
+  const s = String(expr || "").trim();
+  if (!s) return null;
+
+  let pat = s;
+  let flags = "i";
+  if (s.startsWith("/") && s.lastIndexOf("/") > 0) {
+    const last = s.lastIndexOf("/");
+    pat = s.slice(1, last);
+    flags = s.slice(last + 1) || "i";
+  }
+  if (forceGlobal && !flags.includes("g")) flags += "g";
+
+  try {
+    return new RegExp(pat, flags);
+  } catch (_) {
+    return null;
+  }
+}
+
+function applyRules(nodes, rules = {}) {
+  let list = Array.isArray(nodes) ? nodes.map((n) => Object.assign({}, n)) : [];
+  const keep = (rules.keep || []).map((s) => String(s || "").trim()).filter(Boolean);
+  const exclude = (rules.exclude || []).map((s) => String(s || "").trim()).filter(Boolean);
+  const sort = (rules.sort || []).map((s) => String(s || "").trim()).filter(Boolean);
+  const delName = (rules.deleteName || []).map((s) => String(s || "").trim()).filter(Boolean);
+  const rename = Array.isArray(rules.rename) ? rules.rename : [];
+
+  if (keep.length) {
+    const regs = keep.map((x) => toRegex(x)).filter(Boolean);
+    if (regs.length) {
+      list = list.filter((n) => regs.some((re) => re.test(n.name)));
+    }
+  }
+
+  if (exclude.length) {
+    const regs = exclude.map((x) => toRegex(x)).filter(Boolean);
+    if (regs.length) {
+      list = list.filter((n) => !regs.some((re) => re.test(n.name)));
+    }
+  }
+
+  if (sort.length) {
+    const order = sort.map((s) => s.toLowerCase());
+    const desc = order.some((o) => o === "desc" || o === "倒序");
+    const score = (name) => {
+      const low = String(name || "").toLowerCase();
+      for (let i = 0; i < order.length; i++) {
+        if (order[i] === "asc" || order[i] === "正序") return 500 + i;
+        if (order[i] === "desc" || order[i] === "倒序") return 600 + i;
+        const re = toRegex(order[i]);
+        if (re && re.test(name)) return i;
+        if (low.includes(order[i])) return i;
+      }
+      return order.length + 10;
+    };
+
+    list.sort((a, b) => {
+      const sa = score(a.name);
+      const sb = score(b.name);
+      if (sa !== sb) return sa - sb;
+      return desc
+        ? b.name.localeCompare(a.name, "zh-CN")
+        : a.name.localeCompare(b.name, "zh-CN");
+    });
+  }
+
+  if (delName.length) {
+    const regs = delName.map((x) => toRegex(x, true)).filter(Boolean);
+    list = list.map((n) => {
+      let name = String(n.name || "");
+      regs.forEach((re) => {
+        name = name.replace(re, "");
+      });
+      return Object.assign({}, n, {
+        name: name.replace(/\s{2,}/g, " ").trim() || n.name
+      });
+    });
+  }
+
+  if (rename.length) {
+    list = list.map((n) => {
+      let name = String(n.name || "");
+      rename.forEach((item) => {
+        const from = String((item && item.from) || "").trim();
+        const to = String((item && item.to) ?? "");
+        const re = toRegex(from, true);
+        if (re) name = name.replace(re, to);
+      });
+      return Object.assign({}, n, { name: name || n.name });
+    });
+  }
+
+  return list.map((n) => Object.assign({}, n, { raw: rebuildNodeRaw(n) }));
+}
+
+function pickUserInfo(headers) {
+  if (!headers) return "";
+  if (typeof headers.get === "function") {
+    return String(headers.get("subscription-userinfo") || "").trim();
+  }
+  if (typeof headers === "object") {
+    for (const k of Object.keys(headers)) {
+      if (k.toLowerCase() === "subscription-userinfo") {
+        return String(headers[k] || "").trim();
+      }
+    }
+  }
+  return "";
+}
+
+async function fetchRocketSub(urlStr, ctx) {
+  if (!ctx || !ctx.http || typeof ctx.http.get !== "function") {
+    throw new Error("服务环境不支持网络请求，请稍后重试");
+  }
+
+  const resp = await ctx.http.get(urlStr, {
+    headers: {
+      "User-Agent": ROCKET_UA
+    },
+    timeout: 15000
+  });
+
+  const statusCode = typeof resp.status === "number" ? resp.status : 200;
+  if (statusCode < 200 || statusCode >= 400) {
+    throw new Error(`订阅源响应异常（状态码 ${statusCode}）`);
+  }
+
+  const text = await resp.text();
+  const hdrInfo = pickUserInfo(resp.headers);
+  const { lines, status } = extractRocketContent(text);
+  const rawNodes = parseRocketNodes(lines);
+  const userinfo = hdrInfo || (status && status.userinfo) || "";
+  const statusText = (status && status.display) || "";
+
+  return { rawNodes, userinfo, statusText };
+}
+
+function buildSubUrl(reqUrlStr, id) {
+  try {
+    const origin = new URL(reqUrlStr).origin;
+    return `${origin}/sub/${id}`;
+  } catch (_) {
+    return `/sub/${id}`;
+  }
+}
+
+function listWithSubUrls(reqUrlStr, store) {
+  const itemsObj = (store && store.items) || {};
+  const orderedIds = normalizeOrder(store && store.order, itemsObj);
+  return orderedIds
+    .map((id) => itemsObj[id])
+    .filter(Boolean)
+    .map((item) =>
+      Object.assign({}, item, {
+        subUrl: buildSubUrl(reqUrlStr, item.id)
+      })
+    );
+}
+
+async function readJsonBody(ctx) {
+  const req = ctx && ctx.request;
+  if (!req) return {};
+  if (typeof req.text === "function") {
+    const raw = await req.text();
+    if (!raw || !String(raw).trim()) return {};
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      throw new Error("请求数据格式不正确");
+    }
+  }
+  if (typeof req.json === "function") {
+    return await req.json();
+  }
+  return {};
+}
+
+export default async function (ctx) {
+  const reqUrl = (ctx && ctx.request && ctx.request.url) || "";
+  let parsed;
+  try {
+    parsed = new URL(reqUrl);
+  } catch (_) {
+    return resText(ctx, "请求地址无效", 400);
+  }
+
+  const pathname = (parsed.pathname || "/").replace(/\/+$/, "") || "/";
+  const method = ((ctx && ctx.request && ctx.request.method) || "GET").toUpperCase();
+
+  const subMatch = pathname.match(/^\/sub\/([a-zA-Z0-9_-]+)$/);
+  if (subMatch) {
+    const subId = subMatch[1];
+    const store = loadStore(ctx);
+    const item = store.items[subId];
+    if (!item || !item.url) {
+      return resText(ctx, "未找到对应的订阅分组", 404);
+    }
+
+    try {
+      const { rawNodes, userinfo } = await fetchRocketSub(item.url, ctx);
+      const out = applyRules(rawNodes, item.rules || {})
+        .map((n) => n.raw)
+        .join("\n");
+
+      const hdrs = {
+        "Profile-Title": encodeURIComponent(item.remark || subId)
+      };
+      if (userinfo) hdrs["Subscription-Userinfo"] = userinfo;
+
+      return resText(ctx, out, 200, hdrs);
+    } catch (e) {
+      return resText(
+        ctx,
+        e && e.message ? e.message : "订阅拉取失败，请稍后重试",
+        502
+      );
+    }
+  }
+
+  if (pathname === "/api/list") {
+    if (method !== "GET") return resErr(ctx, "不支持的请求方式", 405);
+    const store = loadStore(ctx);
+    return resJson(ctx, {
+      ok: true,
+      order: store.order,
+      items: listWithSubUrls(reqUrl, store)
+    });
+  }
+
+  if (pathname === "/api/pull") {
+    if (method !== "POST") return resErr(ctx, "不支持的请求方式", 405);
+    let body = {};
+    try {
+      body = await readJsonBody(ctx);
+    } catch (e) {
+      return resErr(ctx, e.message, 400);
+    }
+
+    const u = String(body.url || "").trim();
+    if (!u) return resErr(ctx, "请先填写订阅链接", 400);
+    try {
+      const p = new URL(u);
+      if (p.protocol !== "http:" && p.protocol !== "https:") {
+        return resErr(ctx, "订阅链接需以 http:// 或 https:// 开头", 400);
+      }
+    } catch (_) {
+      return resErr(ctx, "订阅链接格式无效，请检查后重试", 400);
+    }
+
+    try {
+      const { rawNodes, userinfo, statusText } = await fetchRocketSub(u, ctx);
+      return resJson(ctx, {
+        ok: true,
+        totalCount: rawNodes.length,
+        userinfo,
+        statusText,
+        rawNodes,
+        nodes: applyRules(rawNodes, body.rules || {})
+      });
+    } catch (e) {
+      return resErr(ctx, e && e.message ? e.message : "订阅拉取失败，请稍后重试", 502);
+    }
+  }
+
+  if (pathname === "/api/preview") {
+    if (method !== "POST") return resErr(ctx, "不支持的请求方式", 405);
+    let body = {};
+    try {
+      body = await readJsonBody(ctx);
+    } catch (e) {
+      return resErr(ctx, e.message, 400);
+    }
+
+    return resJson(ctx, {
+      ok: true,
+      nodes: applyRules(Array.isArray(body.nodes) ? body.nodes : [], body.rules || {})
+    });
+  }
+
+  if (pathname === "/api/save") {
+    if (method !== "POST") return resErr(ctx, "不支持的请求方式", 405);
+    let body = {};
+    try {
+      body = await readJsonBody(ctx);
+    } catch (e) {
+      return resErr(ctx, e.message, 400);
+    }
+
+    const store = loadStore(ctx);
+
+    if (body.reorder && Array.isArray(body.order)) {
+      const nextOrder = body.order.map((x) => String(x || "").trim()).filter(Boolean);
+      store.order = normalizeOrder(nextOrder, store.items);
+      const saved = saveStore(ctx, store);
+      return resJson(ctx, {
+        ok: true,
+        order: saved.order,
+        items: listWithSubUrls(reqUrl, saved)
+      });
+    }
+
+    const u = String(body.url || "").trim();
+    const rem = String(body.remark || "").trim() || "未命名订阅";
+    if (!u) return resErr(ctx, "请先填写订阅链接", 400);
+    try {
+      const p = new URL(u);
+      if (p.protocol !== "http:" && p.protocol !== "https:") {
+        return resErr(ctx, "订阅链接需以 http:// 或 https:// 开头", 400);
+      }
+    } catch (_) {
+      return resErr(ctx, "订阅链接格式无效，请检查后重试", 400);
+    }
+
+    const id = String(body.id || "").trim() || makeSubId(u);
+    const subUrl = buildSubUrl(reqUrl, id);
+    store.items[id] = {
+      id,
+      remark: rem,
+      url: u,
+      subUrl,
+      rules: body.rules || {},
+      updatedAt: Date.now()
+    };
+    if (!store.order.includes(id)) {
+      store.order.push(id);
+    }
+
+    const saved = saveStore(ctx, store);
+
+    return resJson(ctx, {
+      ok: true,
+      id,
+      subUrl,
+      order: saved.order,
+      item: saved.items[id],
+      items: listWithSubUrls(reqUrl, saved)
+    });
+  }
+
+  if (pathname === "/api/del") {
+    if (method !== "POST") return resErr(ctx, "不支持的请求方式", 405);
+    let body = {};
+    try {
+      body = await readJsonBody(ctx);
+    } catch (e) {
+      return resErr(ctx, e.message, 400);
+    }
+
+    const store = loadStore(ctx);
+    const id = String(body.id || "").trim();
+    if (!id) return resErr(ctx, "缺少要删除的分组标识", 400);
+
+    if (store.items[id]) {
+      delete store.items[id];
+      store.order = store.order.filter((x) => x !== id);
+      saveStore(ctx, store);
+    }
+
+    const saved = loadStore(ctx);
+    return resJson(ctx, {
+      ok: true,
+      id,
+      order: saved.order,
+      items: listWithSubUrls(reqUrl, saved)
+    });
+  }
+
+  return resText(ctx, "页面不存在", 404);
 }
