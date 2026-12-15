@@ -8,8 +8,8 @@ const HTML_HEAD = `<!DOCTYPE html>
 <meta name="apple-mobile-web-app-title" content="订阅管理">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" href="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/7b/73/977b73aa-4a34-260e-b742-a73718e530a4/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.png">
-<link rel="icon" href="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/7b/73/977b73aa-4a34-260e-b742-a73718e530a4/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.png">
+<link rel="apple-touch-icon" href="https://play-lh.googleusercontent.com/HuROV9MJpQDTDsGkVNS7v2J6h1KoRi9LyeRjH8PsaYpc65bUMyA5_3mmI98Tyw_cFn-PblkIosy50pYAwFeVLA">
+<link rel="icon" href="https://play-lh.googleusercontent.com/HuROV9MJpQDTDsGkVNS7v2J6h1KoRi9LyeRjH8PsaYpc65bUMyA5_3mmI98Tyw_cFn-PblkIosy50pYAwFeVLA">
 <title>订阅管理</title>
 `;
 
