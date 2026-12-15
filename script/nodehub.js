@@ -1,5 +1,6 @@
 const STORE_KEY = "NodeHub";
 const ROCKET_UA = "Shadowrocket/3218 CFNetwork/3860.600.12 Darwin/25.5.0 iPhone18.1";
+const SUB_BASE_ORIGIN = "https://node.hub";
 
 function createDefaultStore() {
   const now = Date.now();
@@ -515,16 +516,11 @@ async function fetchRocketSub(urlStr, ctx) {
   return { rawNodes, userinfo, statusText };
 }
 
-function buildSubUrl(reqUrlStr, id) {
-  try {
-    const origin = new URL(reqUrlStr).origin;
-    return `${origin}/sub/${id}`;
-  } catch (_) {
-    return `/sub/${id}`;
-  }
+function buildSubUrl(id) {
+  return `${SUB_BASE_ORIGIN}/sub/${id}`;
 }
 
-function listWithSubUrls(reqUrlStr, store) {
+function listWithSubUrls(store) {
   const itemsObj = (store && store.items) || {};
   const orderedIds = normalizeOrder(store && store.order, itemsObj);
   return orderedIds
@@ -532,7 +528,7 @@ function listWithSubUrls(reqUrlStr, store) {
     .filter(Boolean)
     .map((item) =>
       Object.assign({}, item, {
-        subUrl: buildSubUrl(reqUrlStr, item.id)
+        subUrl: buildSubUrl(item.id)
       })
     );
 }
@@ -597,17 +593,17 @@ export default async function (ctx) {
     }
   }
 
-  if (pathname === "/api/list") {
+  if (pathname === "/list") {
     if (method !== "GET") return resErr(ctx, "不支持的请求方式", 405);
     const store = loadStore(ctx);
     return resJson(ctx, {
       ok: true,
       order: store.order,
-      items: listWithSubUrls(reqUrl, store)
+      items: listWithSubUrls(store)
     });
   }
 
-  if (pathname === "/api/pull") {
+  if (pathname === "/pull") {
     if (method !== "POST") return resErr(ctx, "不支持的请求方式", 405);
     let body = {};
     try {
@@ -642,7 +638,7 @@ export default async function (ctx) {
     }
   }
 
-  if (pathname === "/api/preview") {
+  if (pathname === "/preview") {
     if (method !== "POST") return resErr(ctx, "不支持的请求方式", 405);
     let body = {};
     try {
@@ -657,7 +653,7 @@ export default async function (ctx) {
     });
   }
 
-  if (pathname === "/api/save") {
+  if (pathname === "/save") {
     if (method !== "POST") return resErr(ctx, "不支持的请求方式", 405);
     let body = {};
     try {
@@ -675,7 +671,7 @@ export default async function (ctx) {
       return resJson(ctx, {
         ok: true,
         order: saved.order,
-        items: listWithSubUrls(reqUrl, saved)
+        items: listWithSubUrls(saved)
       });
     }
 
@@ -692,7 +688,7 @@ export default async function (ctx) {
     }
 
     const id = String(body.id || "").trim() || makeSubId(u);
-    const subUrl = buildSubUrl(reqUrl, id);
+    const subUrl = buildSubUrl(id);
     store.items[id] = {
       id,
       remark: rem,
@@ -713,11 +709,11 @@ export default async function (ctx) {
       subUrl,
       order: saved.order,
       item: saved.items[id],
-      items: listWithSubUrls(reqUrl, saved)
+      items: listWithSubUrls(saved)
     });
   }
 
-  if (pathname === "/api/del") {
+  if (pathname === "/del") {
     if (method !== "POST") return resErr(ctx, "不支持的请求方式", 405);
     let body = {};
     try {
@@ -741,7 +737,7 @@ export default async function (ctx) {
       ok: true,
       id,
       order: saved.order,
-      items: listWithSubUrls(reqUrl, saved)
+      items: listWithSubUrls(saved)
     });
   }
 
