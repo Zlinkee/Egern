@@ -1,7 +1,7 @@
 name: 订阅管理
 description: 本地管理订阅对节点筛选保留排除修改等操作
 open_url: https://nodehub.dev/Page
-icon: https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d5/26/32/d52632c1-f33e-504b-8701-d0c34d5cc3b4/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.png
+icon: https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/7b/73/977b73aa-4a34-260e-b742-a73718e530a4/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.png
 
 scriptings:
 - http_request:
