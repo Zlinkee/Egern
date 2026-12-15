@@ -5,12 +5,12 @@ const HTML_HEAD = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta id="tm" name="theme-color" content="#F1F1F1">
-<meta name="apple-mobile-web-app-title" content="订阅管理">
+<meta name="apple-mobile-web-app-title" content="NodeHub">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d5/26/32/d52632c1-f33e-504b-8701-d0c34d5cc3b4/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.png">
 <link rel="icon" href="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d5/26/32/d52632c1-f33e-504b-8701-d0c34d5cc3b4/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.png">
-<title>订阅管理</title>
+<title>NodeHub</title>
 `;
 
 const HTML_STYLE = `<style>
@@ -66,8 +66,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
 .psec{margin-top:16px;padding-top:4px}
 .ph{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px}.pt{margin:0;font-size:12px;line-height:1.25;font-weight:600;color:var(--sub)}
 .pm{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:7px;background:var(--asoft);border:1px solid var(--abdr);color:var(--acc);font-size:11px;font-weight:600;line-height:1}
-.pb{min-height:64px;display:flex;flex-direction:column;gap:6px}.pe{margin:auto 0;font-size:12px;color:var(--muted)}
-.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.pitem{padding:8px 10px;border-radius:9px;background:var(--ibg);font-size:13px;line-height:1.35;word-break:break-all}
+.pb{min-height:64px;display:flex;flex-direction:column;gap:5px}.pe{margin:auto 0;font-size:12px;color:var(--muted)}
+.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.pitem{padding:6px 10px;border-radius:9px;background:var(--ibg);display:flex;flex-direction:column;gap:2px}
+.ptitle{font-size:13px;line-height:1.3;font-weight:500;color:var(--text);word-break:break-all}
+.pproto{font-size:8.5px;line-height:1.2;font-weight:600;letter-spacing:.03em;color:var(--muted);text-transform:uppercase}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);z-index:50;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--card);color:var(--text);border:1px solid var(--bdr);border-radius:10px;padding:8px 14px;font-size:12px;font-weight:600;max-width:86vw;text-align:center;transition:opacity .18s ease,transform .2s ease}.toast.is-show{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){.page,.add-btn,.fi,.bb,.abtn,.ibtn,.rtab,.toast,.sub-card{transition:none}}
 </style>
@@ -113,7 +116,7 @@ const ORDER_KEY="sub_card_order_v1";
 const RULES=[
   {key:"keep",label:"节点保留",add:"添加节点保留",ph:"输入正则",rn:0},
   {key:"exclude",label:"节点排除",add:"添加节点排除",ph:"输入正则",rn:0},
-  {key:"sort",label:"节点排序",add:"添加节点排序",ph:"输入正则或 asc / desc",rn:0},
+  {key:"sort",label:"节点排序",add:"添加节点排序",ph:"例如：日本>美国>台湾",rn:0},
   {key:"deleteName",label:"名称删除",add:"添加名称删除",ph:"输入匹配正则",rn:0},
   {key:"rename",label:"重新改名",add:"添加重新改名",ph:"",rn:1}
 ];
@@ -190,11 +193,32 @@ const renderPanels=preset=>{
 
 const toggleRule=k=>{const m=metaOf(k);if(!m)return;const snap={keep:colSingle("keep"),exclude:colSingle("exclude"),sort:colSingle("sort"),deleteName:colSingle("deleteName"),rename:colRename()};if(actRules[k]){delete actRules[k];snap[k]=null;toast("已关闭「"+m.label+"」")}else{actRules[k]=1;toast("已开启「"+m.label+"」")}renderPanels(snap);trigPreview()};
 
+const getNodeProto=n=>{
+  if(n&&typeof n==="object"){
+    if(n.protocol&&String(n.protocol).trim())return String(n.protocol).trim().toUpperCase();
+    const raw=String(n.raw||"");
+    const idx=raw.indexOf("://");
+    if(idx>0)return raw.slice(0,idx).trim().toUpperCase();
+  }
+  if(typeof n==="string"){
+    const idx=n.indexOf("://");
+    if(idx>0)return n.slice(0,idx).trim().toUpperCase();
+  }
+  return"UNKNOWN";
+};
+
 const renderPreview=ns=>{
   const a=Array.isArray(ns)?ns:[];previewCount.textContent=a.length+" 个节点";
   if(!a.length){previewBody.innerHTML='<p class="pe">暂无预览节点，拉取订阅后将在此向下展开显示。</p>';return}
   const ul=document.createElement("ul");ul.className="plist";
-  a.forEach(n=>{const li=document.createElement("li");li.className="pitem";li.textContent=typeof n==="string"?n:(n.name||n.raw||"");ul.append(li)});
+  a.forEach(n=>{
+    const li=document.createElement("li");li.className="pitem";
+    const title=document.createElement("div");title.className="ptitle";
+    title.textContent=typeof n==="string"?n:(n.name||n.raw||"");
+    const proto=document.createElement("div");proto.className="pproto";
+    proto.textContent=getNodeProto(n);
+    li.append(title,proto);ul.append(li);
+  });
   previewBody.innerHTML="";previewBody.append(ul);
 };
 
