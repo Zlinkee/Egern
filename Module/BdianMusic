@@ -35,13 +35,13 @@ scriptings:
 - http_response:
     name: 请求播放
     match: ^https:\/\/bd-api\.kuwo\.cn\/api\/play\/music\/v2\/(checkRight|audioUrl)
-    script_url: https://github.com/zlinkee/script/raw/refs/heads/main/bdian.js
+    script_url: https://github.com/Zlinkee/Script/raw/refs/heads/main/Bodian_Premium.js
     timeout: 10
     body_required: true
 - http_response:
     name: 会员配置
     match: ^https:\/\/bd-api\.kuwo\.cn\/api\/(ucenter\/users\/pub|ucenter\/users\/login)
-    script_url: https://github.com/zlinkee/script/raw/refs/heads/main/bdian.js
+    script_url: https://github.com/Zlinkee/Script/raw/refs/heads/main/Bodian_Premium.js
     timeout: 5
     body_required: true
 
