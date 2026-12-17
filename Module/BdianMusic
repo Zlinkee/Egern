@@ -1,5 +1,5 @@
 name: 波点音乐VIP
-description: 会员调试仅支持收听最高无损 移除部分UI杂项 屏蔽贴片广告弹窗广告
+description: 会员调试最高收听无损音源移除部分UI杂项屏蔽贴片广告弹窗广告
 icon: https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/52/90/9c/52909cfd-0898-ac22-8907-052708a05375/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.png
 
 body_rewrites:
