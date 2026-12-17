@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" id="tm" content="#F7F7F7">
+<link rel="apple-touch-icon" href="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/3f/28/1f/3f281f48-7225-f201-3f62-e736a39f9e62/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.png">
+<link rel="icon" href="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/3f/28/1f/3f281f48-7225-f201-3f62-e736a39f9e62/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.png">
+<title>订阅管理</title>
+<style>
+:root{--bg:#F7F7F7;--card:#FFFFFF;--in:#F2F2F7;--tx:#1C1C1E;--sub:#6E6E73;--p:#7C3AED;--r:#EF4444;--o:#F59E0B;--ln:rgba(0,0,0,.09);--pr:rgba(0,0,0,.05);--sh:0 0 18px rgba(0,0,0,.06)}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#242428;--in:#323236;--tx:#F2F2F7;--sub:#98989D;--p:#8B5CF6;--r:#F87171;--o:#FBBF24;--ln:rgba(255,255,255,.12);--pr:rgba(255,255,255,.08);--sh:0 0 14px rgba(0,0,0,.22)}}
+html,body{margin:0;min-height:100vh;width:100%;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;scrollbar-width:none;-ms-overflow-style:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
+body{opacity:0;filter:blur(10px);animation:in .5s cubic-bezier(.22,.8,.3,1) forwards}
+@keyframes in{to{opacity:1;filter:blur(0)}}
+header{height:56px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:.5px solid var(--ln)}
+.lg{display:inline-flex;align-items:center;gap:2px}
+.eh{position:relative}.eg{margin-left:-12px;z-index:1}.btxt{font-size:17px;font-weight:600;line-height:22px;color:var(--p);margin-left:-4px}
+.title{font-size:17px;font-weight:600;line-height:22px}.etitle{position:absolute;left:50%;transform:translateX(-50%);font-size:17px;font-weight:600;line-height:22px;pointer-events:none}
+.ib{width:40px;height:40px;border:0;padding:0;border-radius:999px;background:0;color:var(--p);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;transform:scale(1);transition:transform .24s cubic-bezier(.22,.8,.3,1),background-color .18s ease}
+.ib svg{width:24px;height:24px;stroke:currentColor;stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#backBtn svg{width:26px;height:26px}
+.add{width:44px;height:44px;margin-right:-8px}.add svg{width:27px;height:27px}
+.ib.is-pressed{background:var(--pr);transform:scale(1.06);transition:transform .12s cubic-bezier(.2,.8,.4,1),background-color .16s ease}
+main{min-height:calc(100vh - 68px);width:100%;box-sizing:border-box;padding:16px 16px 32px}
+.page{display:none;box-sizing:border-box}.page.active{display:block;padding-top:10px}
+.card{background:var(--card);border-radius:16px;padding:14px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:12px}
+.card+.card,.acts+.card{margin-top:14px}
+.f{display:flex;flex-direction:column;gap:6px}.fl{font-size:13px;font-weight:500;line-height:18px;color:var(--sub)}
+.fi{width:100%;height:40px;box-sizing:border-box;border:0;border-radius:10px;padding:0 12px;background:var(--in);color:var(--tx);font-size:15px;font-family:inherit;outline:none;user-select:text;-webkit-user-select:text}
+.fi::placeholder{color:var(--sub);opacity:.65}
+.rlist{display:flex;flex-direction:column;gap:8px}.rrow{display:flex;align-items:center;gap:8px}
+.fsp{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rb{width:40px;height:40px;flex-shrink:0;border:0;padding:0;border-radius:10px;background:var(--in);color:var(--p);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation}
+.rb svg,.sub-op svg{width:17px;height:17px;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.rb.del,.sub-op.del{color:var(--r)}
+.acts{margin-top:14px;display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.ab{height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--p);color:#FFF;font-size:13px;font-weight:600;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;transform:scale(1);transition:transform .24s cubic-bezier(.22,.8,.3,1),opacity .18s ease}
+.ab.is-pressed{opacity:.85;transform:scale(.96);transition:transform .12s cubic-bezier(.2,.8,.4,1),opacity .16s ease}
+.tbar{display:flex;align-items:center;gap:10px}
+.tb{width:38px;height:38px;border:0;padding:0;border-radius:10px;background:var(--in);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation}
+.tb svg{width:19px;height:19px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.tb.is-on{background:var(--p);color:#FFF}
+.tfs{display:flex;flex-direction:column;gap:12px}.tfs:empty{display:none}
+.phead{margin:24px 2px 8px;display:flex;justify-content:flex-end}.pcount{font-size:13px;font-weight:500;line-height:18px;color:var(--sub)}
+.pcard{position:relative;padding:2px 14px;gap:0;min-height:80px}.pbody{display:flex;flex-direction:column}
+.pempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:20px;color:var(--sub);opacity:.78;padding:0 16px;pointer-events:none}
+.pempty.warn{color:var(--o);opacity:1;font-weight:500}
+.nitem{display:flex;flex-direction:column;gap:1px;padding:6px 0}.nitem+.nitem{border-top:.5px solid var(--ln)}
+.nname{font-size:14.5px;line-height:18px;color:var(--tx);word-break:break-all}.nproto{font-size:10px;font-weight:600;line-height:12px;color:var(--sub);letter-spacing:.3px}
+.sub-card{padding:10px 14px;gap:4px;border-radius:14px;will-change:transform;transition:transform .2s cubic-bezier(.22,.8,.3,1),box-shadow .2s ease}
+.sub-card+.sub-card{margin-top:10px}
+.sub-card.shift{transition:transform .2s cubic-bezier(.22,.8,.3,1)}
+.sub-card.dragging{position:relative;z-index:20;box-shadow:0 12px 28px rgba(0,0,0,.22);transition:none}
+body.dragging-sub{overflow:hidden}
+.sub-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px}
+.sub-name{font-size:14.5px;font-weight:600;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub-ops{display:inline-flex;align-items:center;gap:10px;flex-shrink:0}
+.sub-op{width:30px;height:30px;border:0;padding:0;border-radius:8px;background:var(--in);color:var(--p);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.sub-meta{font-size:11.5px;line-height:14px;color:var(--sub);word-break:break-all}.sub-meta.err{color:var(--r)}.sub-meta.hint{color:var(--o)}
+@media(prefers-reduced-motion:reduce){body{animation:none!important;opacity:1!important;filter:none!important}.ib,.ib.is-pressed,.ab,.ab.is-pressed,.sub-card{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="subPage" class="page active"><header><div class="lg"><span class="title">订阅</span></div><button type="button" class="ib add" id="addBtn" aria-label="添加订阅"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></header><main id="subList"></main></section>
+<section id="editPage" class="page"><header class="eh"><div class="lg eg"><button type="button" class="ib" id="backBtn" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><span class="btxt">返回</span></div><span class="etitle">编辑</span></header><main><div class="card"><div class="f"><label class="fl" for="remIn">填写备注</label><input class="fi" id="remIn" type="text" placeholder="请输入订阅备注" autocomplete="off"></div><div class="f"><label class="fl" for="urlIn">填写URL</label><input class="fi" id="urlIn" type="url" placeholder="https://..." autocomplete="off"></div></div><div class="acts"><button type="button" class="ab" id="saveBtn">保存配置</button><button type="button" class="ab" id="fetchBtn">拉取订阅</button></div><div class="card"><div class="tbar" id="tbar"><button type="button" class="tb" data-k="keep" data-l="节点保留" data-p="请输入保留规则或关键词" aria-label="节点保留"><svg viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg></button><button type="button" class="tb" data-k="excl" data-l="节点排除" data-p="请输入排除规则或关键词" aria-label="节点排除"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg></button><button type="button" class="tb" data-k="deln" data-l="名称删除" data-p="请输入要删除的名称字符" aria-label="名称删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg></button><button type="button" class="tb" data-k="renm" data-l="节点改名" data-p="请输入改名规则" aria-label="节点改名"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button type="button" class="tb" data-k="sort" data-l="节点排序" data-p="例如：香港>台湾>日本" aria-label="节点排序"><svg viewBox="0 0 24 24"><path d="M8 5v14"/><path d="m5 8 3-3 3 3"/><path d="M16 19V5"/><path d="m13 16 3 3 3-3"/></svg></button></div><div class="tfs" id="tfs"></div></div><div class="phead"><span class="pcount" id="nodeCount">0 个节点</span></div><div class="card pcard"><div class="pbody" id="pbody"></div><div class="pempty" id="pempty">填写订阅地址并拉取后即可显示节点</div></div></main></section>
+<script>
+(function(){
+  var API="https://node.hub",tm=document.getElementById("tm"),mq=matchMedia("(prefers-color-scheme:dark)"),syncTm=function(){tm&&tm.setAttribute("content",mq.matches?"#141416":"#F7F7F7")};
+  syncTm();mq.addEventListener?mq.addEventListener("change",syncTm):mq.addListener(syncTm);
+  var isDraggingSub=false;
+  ["gesturestart","gesturechange","gestureend","wheel"].forEach(function(e){document.addEventListener(e,function(ev){ev.preventDefault()},{passive:false})});
+  document.addEventListener("touchmove",function(e){if(isDraggingSub||e.scale&&e.scale!==1||e.touches.length>1)e.preventDefault()},{passive:false});
+  var t=0;document.addEventListener("touchend",function(e){var n=Date.now();if(n-t<=300)e.preventDefault();t=n},{passive:false});
+  var $=function(id){return document.getElementById(id)},sp=$("subPage"),ep=$("editPage"),subList=$("subList"),remIn=$("remIn"),urlIn=$("urlIn"),pbody=$("pbody"),pempty=$("pempty"),nodeCount=$("nodeCount"),tfs=$("tfs");
+  var rawNodes=[],shownPreviewNodes=[],curTraffic=null,fetchedInEditor=false,editingId="",ruleDraft={keep:"",excl:"",deln:"",renm:[],sort:""},subscriptions=[],nodeCache={},trafficCache={},subErrors={},subLoading={},needFetch={},cardTip={},cardTipTimers={},editSeq=0;
+  var IC={ref:'<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',copy:'<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',del:'<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg>',edit:'<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',x:'<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>'};
+  function toErrMsg(err,fallback){var msg=typeof err==="string"?err:(err&&err.message)||"";if(msg)return msg;return fallback||"拉取订阅失败"}
+  function showPage(p){sp.classList.toggle("active",p===sp);ep.classList.toggle("active",p===ep)}
+  function bind(el,fn){if(!el)return;var rT,pT,peak,clr=function(){clearTimeout(rT);clearTimeout(pT)},down=function(){clr();peak=0;el.classList.add("is-pressed");pT=setTimeout(function(){peak=1},120)},up=function(){clr();rT=setTimeout(function(){el.classList.remove("is-pressed");peak=0},peak?110:120)};el.addEventListener("pointerdown",down);["pointerup","pointercancel","pointerleave"].forEach(function(e){el.addEventListener(e,up)});el.addEventListener("click",function(e){up();fn&&fn(e)})}
+  function post(path,data){return fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data||{})}).then(function(r){return r.json().catch(function(){throw new Error("状态码 "+r.status)}).then(function(d){if(!r.ok&&!(d&&d.error))throw new Error("状态码 "+r.status);return d})})}
+  function getProto(n){if(n&&n.protocol)return String(n.protocol).toUpperCase();var m=String((n&&n.uri)||"").match(/^([a-zA-Z0-9+.-]+):\/\//);return m?m[1].toUpperCase():""}
+  function flashCardTip(id,msg){clearTimeout(cardTipTimers[id]);cardTip[id]=msg;renderSubs();cardTipTimers[id]=setTimeout(function(){delete cardTip[id];renderSubs()},1800)}
+  function setPreviewState(msg,isWarn){pbody.innerHTML="";pempty.textContent=msg;pempty.className="pempty"+(isWarn?" warn":"");pempty.style.display="flex"}
+  function isValidRegex(pat){if(!pat||!String(pat).trim())return true;try{new RegExp(String(pat).trim());return true}catch(_){return false}}
+  function clearSubMaps(id){[nodeCache,trafficCache,subErrors,subLoading,needFetch,cardTip].forEach(function(o){delete o[id]})}
+  function cloneRenm(list){return Array.isArray(list)?list.map(function(r){return{src:(r&&(r.src!=null?r.src:(r.from!=null?r.from:"")))||"",dst:(r&&(r.dst!=null?r.dst:(r.to!=null?r.to:"")))||""}}):[]}
+  function syncDraftFromDom(){["keep","excl","deln","sort"].forEach(function(k){var el=tfs.querySelector('[data-f="'+k+'"] .fi');if(el)ruleDraft[k]=el.value});var renmField=tfs.querySelector('[data-f="renm"]');if(renmField){var rows=[];renmField.querySelectorAll(".rrow").forEach(function(row){var ins=row.querySelectorAll(".fi");rows.push({src:ins[0]?ins[0].value:"",dst:ins[1]?ins[1].value:""})});ruleDraft.renm=rows}}
+  function collectRules(forPreview){syncDraftFromDom();var rules={keep:"",excl:"",deln:"",renm:[],sort:""};["keep","excl","deln"].forEach(function(k){var v=ruleDraft[k]||"";if(forPreview&&!isValidRegex(v))return;rules[k]=v});rules.sort=ruleDraft.sort||"";(ruleDraft.renm||[]).forEach(function(item){var src=item.src||"",dst=item.dst||"";if(forPreview&&!isValidRegex(src))return;rules.renm.push({src:src,dst:dst})});return rules}
+  function renderPreview(nodes,keepIfEmpty){var arr=Array.isArray(nodes)?nodes:[];if(!arr.length&&keepIfEmpty&&shownPreviewNodes.length){renderPreview(shownPreviewNodes,false);return}shownPreviewNodes=arr.slice();nodeCount.textContent=arr.length+" 个节点";pbody.innerHTML="";if(!arr.length){setPreviewState("填写订阅地址并拉取后即可显示节点",false);return}pempty.style.display="none";arr.forEach(function(n){var item=document.createElement("div"),nm=document.createElement("div"),pr=document.createElement("div");item.className="nitem";nm.className="nname";pr.className="nproto";nm.textContent=n.name||n.uri;pr.textContent=getProto(n);item.appendChild(nm);if(pr.textContent)item.appendChild(pr);pbody.appendChild(item)})}
+  function runPreviewNow(keepIfEmpty,seq){if(!rawNodes.length){renderPreview([],false);return Promise.resolve()}return post("/api/preview",{nodes:rawNodes,rules:collectRules(true)}).then(function(res){if(seq!==undefined&&seq!==editSeq)return;if(res&&res.ok)renderPreview(res.previewNodes,Boolean(keepIfEmpty))}).catch(function(){})}
+  function syncPreviewOnBlur(keepIfEmpty){syncDraftFromDom();if(!rawNodes.length){renderPreview([],false);return}runPreviewNow(keepIfEmpty,editSeq)}
+  function prefetchItem(item){if(!item||!item.link)return Promise.resolve();subLoading[item.id]=true;delete subErrors[item.id];renderSubs();return post("/api/fetch",{link:item.link,rules:item}).then(function(res){if(res&&res.ok){var list=res.nodes||[];nodeCache[item.id]=list;if(res.traffic)trafficCache[item.id]=res.traffic;if(list.length){delete needFetch[item.id];delete subErrors[item.id]}else{needFetch[item.id]=true;subErrors[item.id]="未拉取到可用节点，请点击刷新按钮拉取"}}else{needFetch[item.id]=true;subErrors[item.id]=toErrMsg(res&&res.error,"拉取订阅节点失败")}}).catch(function(e){needFetch[item.id]=true;subErrors[item.id]=toErrMsg(e,"拉取订阅节点失败")}).finally(function(){delete subLoading[item.id];renderSubs()})}
+  function openEditorForItem(item){var latest=(subscriptions||[]).find(function(s){return s.id===item.id})||item,seq=++editSeq;resetEditor();editSeq=seq;editingId=latest.id||"";remIn.value=latest.name!=null?String(latest.name):"";urlIn.value=latest.link!=null?String(latest.link):"";curTraffic=trafficCache[latest.id]||null;ruleDraft={keep:String(latest.keep||""),excl:String(latest.excl||""),deln:String(latest.deln||""),renm:cloneRenm(latest.renm),sort:String(latest.sort||"")};applySavedRules(latest);showPage(ep);if(Array.isArray(nodeCache[latest.id])&&nodeCache[latest.id].length){rawNodes=nodeCache[latest.id];fetchedInEditor=true;runPreviewNow(false,seq)}}
+  function attachDrag(card,idx){
+    var timer=null,dragging=false,startY=0,stepY=0,targetIdx=idx,rects=[],cards=[];
+    function stopTimer(){clearTimeout(timer);timer=null}
+    function measure(){cards=Array.prototype.slice.call(subList.querySelectorAll(".sub-card"));rects=cards.map(function(c){return c.getBoundingClientRect()});stepY=rects.length>1?(rects[1].top-rects[0].top):(rects[0]?rects[0].height+10:64)}
+    function shiftCards(){for(var i=0;i<cards.length;i++){if(i===idx)continue;var d=0;if(idx<targetIdx&&i>idx&&i<=targetIdx)d=-stepY;else if(idx>targetIdx&&i<idx&&i>=targetIdx)d=stepY;cards[i].classList.add("shift");cards[i].style.transform=d?"translate3d(0,"+d+"px,0)":""}}
+    function begin(y){dragging=true;isDraggingSub=true;startY=y;targetIdx=idx;measure();document.body.classList.add("dragging-sub");card.classList.add("dragging");card.style.transform="translate3d(0,0,0) scale(1.02)"}
+    function update(y){var dy=y-startY;card.style.transform="translate3d(0,"+dy+"px,0) scale(1.02)";var center=rects[idx].top+rects[idx].height/2+dy,next=idx;for(var i=0;i<rects.length;i++){if(i===idx)continue;var mid=rects[i].top+rects[i].height/2;if(idx<i&&center>mid)next=Math.max(next,i);else if(idx>i&&center<mid)next=Math.min(next,i)}if(next!==targetIdx){targetIdx=next;shiftCards()}}
+    function finish(){
+      stopTimer();document.removeEventListener("touchmove",onTouchMove);document.removeEventListener("touchend",onTouchEnd);document.removeEventListener("touchcancel",onTouchEnd);
+      if(!dragging)return;dragging=false;isDraggingSub=false;document.body.classList.remove("dragging-sub");cards.forEach(function(c){c.classList.remove("dragging","shift");c.style.transform=""});
+      if(targetIdx!==idx){var moved=subscriptions.splice(idx,1)[0];subscriptions.splice(targetIdx,0,moved);renderSubs();post("/api/reorder",{ids:subscriptions.map(function(s){return s.id})}).then(function(res){if(res&&res.ok&&Array.isArray(res.subscriptions)){subscriptions=res.subscriptions;renderSubs()}}).catch(function(){})}
+    }
+    function onTouchMove(e){if(!e.touches||!e.touches.length)return;var y=e.touches[0].clientY;if(!dragging){if(Math.abs(y-startY)>10)stopTimer();return}e.preventDefault();update(y)}
+    function onTouchEnd(){finish()}
+    card.addEventListener("touchstart",function(e){if(e.target.closest(".sub-op")||!e.touches||e.touches.length!==1)return;e.preventDefault();stopTimer();startY=e.touches[0].clientY;timer=setTimeout(function(){begin(startY)},240);document.addEventListener("touchmove",onTouchMove,{passive:false});document.addEventListener("touchend",onTouchEnd);document.addEventListener("touchcancel",onTouchEnd)},{passive:false});
+  }
+  function renderSubs(){
+    subList.innerHTML="";
+    subscriptions.forEach(function(item,idx){
+      var loading=Boolean(subLoading[item.id]),err=subErrors[item.id],tip=cardTip[item.id],tf=trafficCache[item.id],unfetched=Boolean(needFetch[item.id]),showRef=!loading&&(Boolean(err)||unfetched);
+      var metaText=tip||(loading?"正在拉取订阅节点":(err||(unfetched?"未拉取节点内容，请点击刷新按钮拉取节点":((tf&&tf.display)||""))));
+      var isErr=Boolean(!tip&&!loading&&err),isHint=Boolean(!tip&&!loading&&!err&&unfetched),card=document.createElement("div");
+      card.className="card sub-card";
+      card.innerHTML='<div class="sub-top"><span class="sub-name"></span><div class="sub-ops">'+(showRef?'<button type="button" class="sub-op ref" aria-label="刷新订阅">'+IC.ref+'</button>':'')+'<button type="button" class="sub-op edit" aria-label="编辑订阅">'+IC.edit+'</button><button type="button" class="sub-op copy" aria-label="复制订阅地址">'+IC.copy+'</button><button type="button" class="sub-op del" aria-label="删除订阅">'+IC.del+'</button></div></div>'+(metaText?'<div class="sub-meta'+(isErr?' err':(isHint?' hint':''))+'"></div>':'');
+      card.querySelector(".sub-name").textContent=item.name||"未命名订阅";
+      if(metaText)card.querySelector(".sub-meta").textContent=metaText;
+      var refBtn=card.querySelector(".ref");if(refBtn)refBtn.addEventListener("click",function(){delete cardTip[item.id];prefetchItem(item)});
+      card.querySelector(".edit").addEventListener("click",function(){openEditorForItem(item)});
+      card.querySelector(".copy").addEventListener("click",function(){var link=API+"/"+item.id,done=function(){flashCardTip(item.id,"已复制订阅地址")};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(done).catch(done);else done()});
+      card.querySelector(".del").addEventListener("click",function(){clearTimeout(cardTipTimers[item.id]);post("/api/delete",{id:item.id}).then(function(res){if(res&&res.ok){subscriptions=res.subscriptions||[];clearSubMaps(item.id);renderSubs()}}).catch(function(){})});
+      attachDrag(card,idx);subList.appendChild(card);
+    });
+  }
+  function resetEditor(){editSeq++;editingId="";remIn.value="";urlIn.value="";rawNodes=[];shownPreviewNodes=[];curTraffic=null;fetchedInEditor=false;ruleDraft={keep:"",excl:"",deln:"",renm:[],sort:""};tfs.innerHTML="";nodeCount.textContent="0 个节点";document.querySelectorAll("#tbar .tb").forEach(function(b){b.classList.remove("is-on")});setPreviewState("填写订阅地址并拉取后即可显示节点",false)}
+  function mkRow(first,preset){var r=document.createElement("div");r.className="rrow";r.innerHTML='<div class="fsp"><input class="fi" type="text" placeholder="匹配原名" autocomplete="off"><input class="fi" type="text" placeholder="填写新名" autocomplete="off"></div><button type="button" class="rb'+(first?"":" del")+'" aria-label="'+(first?"添加改名规则":"删除改名规则")+'">'+(first?IC.plus:IC.x)+'</button>';var ins=r.querySelectorAll(".fi");if(preset){ins[0].value=preset.src||preset.from||"";ins[1].value=preset.dst||preset.to||""}ins[0].addEventListener("blur",function(){syncPreviewOnBlur(true)});ins[1].addEventListener("blur",function(){syncPreviewOnBlur(true)});bind(r.querySelector(".rb"),function(){first?r.parentNode.appendChild(mkRow(0)):r.remove();syncPreviewOnBlur(true)});return r}
+  function toggleField(btn,forceOn,val){var k=btn.dataset.k,on=forceOn!==undefined?forceOn:btn.classList.toggle("is-on");btn.classList.toggle("is-on",on);var ex=tfs.querySelector('[data-f="'+k+'"]');if(on&&!ex){var f=document.createElement("div");f.className="f";f.dataset.f=k;if(k==="renm"){f.innerHTML='<label class="fl">'+btn.dataset.l+'</label><div class="rlist"></div>';var list=f.querySelector(".rlist"),sourceArr=Array.isArray(ruleDraft.renm)&&ruleDraft.renm.length?ruleDraft.renm:(Array.isArray(val)&&val.length?val:[]),arr=sourceArr.length?sourceArr:[null];arr.forEach(function(item,i){list.appendChild(mkRow(i===0,item))})}else{f.innerHTML='<label class="fl">'+btn.dataset.l+'</label><input class="fi" type="text" placeholder="'+btn.dataset.p+'" autocomplete="off">';var inp=f.querySelector(".fi"),presetVal=ruleDraft[k]||"";if(!presetVal&&typeof val==="string")presetVal=val;if(presetVal)inp.value=presetVal;inp.addEventListener("blur",function(){syncPreviewOnBlur(true)})}tfs.appendChild(f)}else if(!on&&ex){syncDraftFromDom();ex.remove()}}
+  function applySavedRules(item){if(!item)return;document.querySelectorAll("#tbar .tb").forEach(function(b){var k=b.dataset.k;if(item[k]&&(k!=="renm"||item.renm.length))toggleField(b,true,item[k])})}
+  function fetchSubs(){var seq=++editSeq,u=urlIn.value.trim();if(!u){setPreviewState("请先填写订阅地址",true);return}nodeCount.textContent="0 个节点";setPreviewState("正在拉取订阅",false);post("/api/fetch",{link:u,rules:collectRules(false)}).then(function(res){if(seq!==editSeq)return;if(res&&res.ok){rawNodes=res.nodes||[];if(res.traffic)curTraffic=res.traffic;if(!rawNodes.length){fetchedInEditor=false;setPreviewState("未拉取到可用节点，请检查订阅内容",true);return}fetchedInEditor=true;renderPreview(res.previewNodes||[],false)}else{fetchedInEditor=false;setPreviewState(toErrMsg(res&&res.error,"拉取订阅失败"),true)}}).catch(function(e){if(seq!==editSeq)return;fetchedInEditor=false;setPreviewState(toErrMsg(e,"拉取订阅失败"),true)})}
+  bind($("addBtn"),function(){resetEditor();showPage(ep)});
+  bind($("backBtn"),function(){editSeq++;showPage(sp);renderSubs()});
+  bind($("fetchBtn"),fetchSubs);
+  bind($("saveBtn"),function(){var u=urlIn.value.trim();if(!u)return;var hasFetched=fetchedInEditor&&rawNodes.length>0,prevId=editingId;post("/api/save",{origId:prevId,name:remIn.value.trim(),link:u,rules:collectRules(false)}).then(function(res){if(res&&res.ok){editSeq++;subscriptions=res.subscriptions||[];var id=res.item.id;if(prevId&&prevId!==id){clearSubMaps(prevId);clearTimeout(cardTipTimers[prevId])}[subErrors,subLoading,cardTip].forEach(function(o){delete o[id]});if(hasFetched){nodeCache[id]=rawNodes.slice();if(curTraffic)trafficCache[id]=curTraffic;delete needFetch[id]}else needFetch[id]=true;renderSubs();showPage(sp)}}).catch(function(){})});
+  document.querySelectorAll("#tbar .tb").forEach(function(b){bind(b,function(){toggleField(b);syncPreviewOnBlur(true)})});
+  var initParam=location.pathname.replace(/^\/+|\/+$/g,"")||location.search.replace(/^\?/,"")||"";
+  post("/api/init",{param:initParam}).then(function(res){if(res&&res.ok&&res.config){subscriptions=res.config.subscriptions||[];renderSubs();subscriptions.forEach(function(item){prefetchItem(item)})}}).catch(function(){});
+})();
+</script>
+</body>
+</html>
