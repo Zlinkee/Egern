@@ -42,7 +42,7 @@ scriptings:
 - http_response:
     name: 广告处理
     match: ^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch)
-    script_url: https://github.com/Zlinkee/Script/raw/refs/heads/main/Youtube_Block.js
+    script_url: https://github.com/Zlinkee/Script/raw/refs/heads/main/YoutubeBlock.js
     env:
       _compat.$argument: '{"Upload":{{{上传}}},"Shorts":{{{短片}}}}'
       _compat.$argument_json: '1'
