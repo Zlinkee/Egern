@@ -23,7 +23,7 @@ body_rewrites:
     filter: .data.moduleList|=map(select(.id!=0 and .id!=6 and .id!=5 and .id!=9 and .id!=4 and .id!=13))
 
 map_locals:
-- match: ^http:\/\/log\.kuwo\.cn\/music\.yl\?(?:[^#?&]+&)*encv=1
+- match: ^http:\/\/log\.kuwo\.cn\/music\.yl\?encv=1
   status_code: 200
   headers:
     Content-Type: application/json
